@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" dir="ltr" translate="no" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="google" content="notranslate" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CARRASCO STUDIO — Mobile Music Production DAW</title>
+    <meta
+      name="description"
+      content="CARRASCO STUDIO — Free Professional Music Production DAW with AI Music Intelligence, Multi-Track Playlist, Piano Roll, Vocal Studio, FX & Mastering."
+    />
+    <meta name="application-name" content="CARRASCO STUDIO" />
+    <meta property="og:site_name" content="CARRASCO STUDIO" />
+    <meta property="og:title" content="CARRASCO STUDIO — Mobile Music Production DAW" />
+    <meta
+      property="og:description"
+      content="Produce beats, record vocals, arrange MIDI in Piano Roll, mix with 26 DSP effects, and master tracks with AI assistance — 100% free."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#03010C" />
+    <script>
+      (function () {
+        try {
+          var raw = window.localStorage.getItem('carrasco-studio-theme');
+          var t = raw === 'light' ? 'light' : raw === 'obsidian-orange' ? 'obsidian-orange' : 'dark';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', t);
+          if (t !== 'light') root.classList.add('dark');
+          else root.classList.remove('dark');
+          var lang = window.localStorage.getItem('carrasco-studio-lang') === 'ar' ? 'ar' : 'en';
+          root.lang = lang;
+          root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+          root.setAttribute('translate', 'no');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          var metaCol = t === 'light' ? '#F4F5FA' : t === 'obsidian-orange' ? '#070709' : '#03010C';
+          if (meta) meta.setAttribute('content', metaCol);
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="CARRASCO STUDIO" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body
+    class="bg-[var(--studio-bg)] text-[var(--studio-text)] antialiased selection:bg-[var(--studio-accent)]/30 selection:text-[var(--studio-accent-contrast)]"
+    style="margin:0;background:var(--studio-bg, #03010C);color:var(--studio-text, #F1EFFA);min-height:100dvh;"
+  >
+    <div id="root" style="min-height:100dvh;background:var(--studio-bg, #03010C);">
+      <div
+        id="boot-loading"
+        class="min-h-dvh w-full flex flex-col items-center justify-center gap-3 bg-[var(--studio-bg)] text-[var(--studio-text)]"
+        style="min-height:100dvh;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--studio-bg, #03010C);color:var(--studio-text, #F1EFFA);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;text-align:center;padding:24px;box-sizing:border-box;"
+      >
+        <img
+          src="/pwa-192x192.png"
+          alt="CARRASCO STUDIO"
+          width="64"
+          height="64"
+          class="w-16 h-16 rounded-2xl shadow-lg"
+          style="width:64px;height:64px;border-radius:16px;display:block;object-fit:contain;"
+        />
+        <div
+          class="text-xl font-bold tracking-wide text-[var(--studio-text-strong)]"
+          style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:20px;font-weight:700;letter-spacing:0.04em;color:var(--studio-text-strong, #FFFFFF);"
+        >
+          CARRASCO STUDIO
+        </div>
+        <div class="text-xs text-[var(--studio-text-muted)]" style="font-size:12px;color:var(--studio-text-muted, #938BB8);">
+          Initializing Audio Engine &amp; DAW Workspace...
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var shown = false;
+        function clearCachesAndReloadOnce() {
+          try {
+            if (window.sessionStorage.getItem('carrasco_sw_healed') === '1') return false;
+            window.sessionStorage.setItem('carrasco_sw_healed', '1');
+          } catch (e) {
+            return false;
+          }
+          var jobs = [];
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+            jobs.push(
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(
+                  regs.map(function (r) {
+                    return r.unregister();
+                  })
+                );
+              })
+            );
+          }
+          if ('caches' in window && window.caches.keys) {
+            jobs.push(
+              window.caches.keys().then(function (keys) {
+                return Promise.all(
+                  keys.map(function (k) {
+                    return window.caches.delete(k);
+                  })
+                );
+              })
+            );
+          }
+          Promise.all(jobs).finally(function () {
+            window.location.reload();
+          });
+          return true;
+        }
+
+        function showBootError(msg) {
+          if (window.__CARRASCO_MOUNTED__ || shown) return;
+          shown = true;
+          var root = document.getElementById('root');
+          if (!root) return;
+          root.textContent = '';
+          var wrap = document.createElement('div');
+          wrap.setAttribute('role', 'alert');
+          wrap.style.cssText =
+            'min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0B0D12;color:#F1F5F9;font-family:system-ui,sans-serif;text-align:center;box-sizing:border-box;';
+          var card = document.createElement('div');
+          card.style.cssText =
+            'max-width:420px;width:100%;padding:24px;border-radius:16px;background:#13161F;border:1px solid rgba(124,58,237,0.35);';
+          var title = document.createElement('div');
+          title.style.cssText = 'font-size:18px;font-weight:700;margin-bottom:8px;';
+          title.textContent = 'Unable to Load CARRASCO STUDIO';
+          var detail = document.createElement('div');
+          detail.style.cssText = 'font-size:13px;color:#94A3B8;margin-bottom:16px;word-break:break-word;';
+          detail.textContent = msg || 'A startup error prevented the studio from loading.';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = 'Clear Cache & Reload Studio';
+          btn.style.cssText =
+            'min-height:44px;width:100%;border:0;border-radius:12px;background:linear-gradient(to right,#7C3AED,#14B8A6);color:#FFFFFF;font-weight:700;font-size:14px;cursor:pointer;';
+          btn.onclick = function () {
+            try {
+              window.sessionStorage.removeItem('carrasco_sw_healed');
+            } catch (e) {}
+            clearCachesAndReloadOnce();
+          };
+          card.appendChild(title);
+          card.appendChild(detail);
+          card.appendChild(btn);
+          wrap.appendChild(card);
+          root.appendChild(wrap);
+        }
+        window.__CARRASCO_SHOW_BOOT_ERROR__ = showBootError;
+        window.addEventListener(
+          'error',
+          function (ev) {
+            if (window.__CARRASCO_MOUNTED__) return;
+            var target = ev.target;
+            if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+              var assetUrl = target.src || target.href || '';
+              if (assetUrl && !assetUrl.includes('fonts.googleapis.com')) {
+                if (clearCachesAndReloadOnce()) return;
+                showBootError('Failed to load application asset: ' + assetUrl);
+                return;
+              }
+            }
+            if (ev.message) showBootError(ev.message);
+          },
+          true
+        );
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (window.__CARRASCO_MOUNTED__) return;
+          var reason = ev.reason;
+          var msg = reason && reason.message ? reason.message : String(reason || '');
+          if (msg && msg.toLowerCase().includes('dynamically imported module')) {
+            if (clearCachesAndReloadOnce()) return;
+          }
+          if (msg) showBootError(msg);
+        });
+        setTimeout(function () {
+          if (!window.__CARRASCO_MOUNTED__) {
+            showBootError('Studio startup timed out while loading modules. Please reload.');
+          }
+        }, 12000);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

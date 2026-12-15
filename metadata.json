@@ -1,0 +1,6 @@
+{
+  "name": "CARRASCO STUDIO",
+  "description": "CARRASCO STUDIO — Free Professional Music Production DAW with AI Music Intelligence, Multi-Track Playlist, Piano Roll, Vocal Studio, FX & Mastering.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
