@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="cs-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141824" />
+      <stop offset="100%" stop-color="#0B0D12" />
+    </linearGradient>
+    <linearGradient id="cs-ring" x1="40" y1="40" x2="472" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED" />
+      <stop offset="50%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+    <linearGradient id="cs-bars" x1="120" y1="360" x2="392" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED" />
+      <stop offset="52%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#cs-bg)" />
+  <rect x="22" y="22" width="468" height="468" rx="94" stroke="url(#cs-ring)" stroke-width="6" stroke-opacity="0.72" />
+  <rect x="52" y="52" width="408" height="408" rx="72" fill="#0F131D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2" />
+
+  <!-- Studio Equalizer / DAW Waveform Pillars -->
+  <rect x="116" y="218" width="32" height="108" rx="16" fill="url(#cs-bars)" opacity="0.88" />
+  <rect x="168" y="156" width="32" height="170" rx="16" fill="url(#cs-bars)" />
+  <rect x="220" y="116" width="32" height="210" rx="16" fill="url(#cs-bars)" />
+  <rect x="272" y="144" width="32" height="182" rx="16" fill="url(#cs-bars)" />
+  <rect x="324" y="190" width="32" height="136" rx="16" fill="url(#cs-bars)" />
+  <rect x="376" y="232" width="24" height="94" rx="12" fill="url(#cs-bars)" opacity="0.85" />
+
+  <!-- Accent Play / Studio Horizon Bar -->
+  <rect x="104" y="352" width="304" height="10" rx="5" fill="url(#cs-ring)" opacity="0.9" />
+  <text
+    x="256"
+    y="412"
+    text-anchor="middle"
+    fill="#F8FAFC"
+    font-family="Space Grotesk, Plus Jakarta Sans, Arial, sans-serif"
+    font-size="40"
+    font-weight="800"
+    letter-spacing="6"
+  >CARRASCO</text>
+</svg>
