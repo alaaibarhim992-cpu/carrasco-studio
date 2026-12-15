@@ -1,0 +1,18 @@
+[package]
+name = "carrasco_studio"
+version = "1.0.0"
+description = "CARRASCO STUDIO — Professional Music Production DAW for Windows Desktop"
+authors = ["CARRASCO STUDIO"]
+edition = "2021"
+
+[lib]
+name = "carrasco_studio_lib"
+crate-type = ["static_lib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
