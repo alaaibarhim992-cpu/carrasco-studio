@@ -1,3 +1,167 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Reconstruct project folders & fix imports
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+
+            fs.mkdirSync("src", { recursive: true });
+            fs.mkdirSync("public", { recursive: true });
+            fs.mkdirSync("src-tauri/src", { recursive: true });
+            fs.mkdirSync("src-tauri/icons", { recursive: true });
+
+            const rootFiles = fs.readdirSync(".").filter(f => fs.statSync(f).isFile());
+
+            // 1. Move Rust / Tauri files into src-tauri/
+            for (const f of ["Cargo.toml", "tauri.conf.json", "build.rs"]) {
+              if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri", f));
+            }
+            for (const f of ["lib.rs", "main.rs"]) {
+              if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri/src", f));
+            }
+            for (const f of rootFiles) {
+              if (/^(32x32|128x128|128x128@2x|icon)\.(png|ico|icns)$/i.test(f)) {
+                fs.copyFileSync(f, path.join("src-tauri/icons", f));
+              }
+              if (/^(pwa-|favicon-|apple-touch-icon|icon\.svg|workbox-|sw\.js|registerSW\.js)/i.test(f)) {
+                fs.copyFileSync(f, path.join("public", f));
+              }
+            }
+
+            // 2. Move frontend TS/TSX/CSS/data JSON into src/
+            const keepInRoot = new Set(["vite.config.ts", "vite.config.js", "eslint.config.js", "tsconfig.json", "package.json", "bun.lock"]);
+            for (const f of fs.readdirSync(".")) {
+              if (!fs.statSync(f).isFile() || keepInRoot.has(f)) continue;
+              if (/\.(tsx|ts|jsx|js|css)$/i.test(f) && !/^(workbox-|sw\.js|registerSW\.js)/i.test(f)) {
+                fs.renameSync(f, path.join("src", f));
+              } else if (f === "default.json" || f === "metadata.json") {
+                fs.renameSync(f, path.join("src", f));
+              }
+            }
+
+            // 3. Build map of all files inside src/ by basename
+            const srcFiles = fs.readdirSync("src");
+            const byBase = new Map();
+            for (const f of srcFiles) {
+              const ext = path.extname(f);
+              const base = f.slice(0, -ext.length);
+              if (!byBase.has(base)) byBase.set(base, f);
+            }
+
+            // 4. Rewrite relative imports in src/
+            for (const f of srcFiles) {
+              if (!/\.(tsx|ts|jsx|js|css)$/i.test(f)) continue;
+              const full = path.join("src", f);
+              let code = fs.readFileSync(full, "utf8");
+              code = code.replace(/(from\s+["'\'']|import\s*\(\s*["'\'']|import\s+["'\''])(\.[^"'\'']+)["'\'']/g, (match, prefix, relPath) => {
+                const clean = relPath.split("?")[0].split("#")[0];
+                const rawBase = path.basename(clean).replace(/\.(tsx|ts|jsx|js)$/i, "");
+                if (byBase.has(rawBase)) {
+                  const target = byBase.get(rawBase).replace(/\.(tsx|ts|jsx|js)$/i, "");
+                  const quote = prefix.endsWith("\"") ? "\"" : "\x27";
+                  return `${prefix}./${target}${quote}`;
+                }
+                return match;
+              });
+              fs.writeFileSync(full, code);
+            }
+
+            // 5. Fix index.html script entry
+            if (fs.existsSync("index.html")) {
+              let html = fs.readFileSync("index.html", "utf8");
+              html = html.replace(/src=["'\''][^"'\'']*main\.(tsx|ts|jsx|js)["'\'']/g, "src=\"/src/main.tsx\"");
+              fs.writeFileSync("index.html", html);
+            }
+
+            // 6. Fix tauri.conf.json frontendDist
+            const tauriConfPath = "src-tauri/tauri.conf.json";
+            if (fs.existsSync(tauriConfPath)) {
+              const conf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8"));
+              if (conf.build) {
+                conf.build.frontendDist = "../dist";
+                if (conf.build.distDir) conf.build.distDir = "../dist";
+              }
+              fs.writeFileSync(tauriConfPath, JSON.stringify(conf, null, 2) + "\n");
+            }
+          '
+
+      - name: Align Tauri JS versions with Cargo.toml
+        run: |
+          if [ -f "package.json" ]; then
+            node -e '
+              const fs = require("fs");
+              const pkgPath = "package.json";
+              const cargoPath = fs.existsSync("src-tauri/Cargo.toml") ? "src-tauri/Cargo.toml" : null;
+              const cargo = cargoPath ? fs.readFileSync(cargoPath, "utf8") : "";
+              const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+              const map = {
+                "@tauri-apps/api": { crate: "tauri", fallback: "^2.13.0" },
+                "@tauri-apps/cli": { crate: "tauri-cli", fallback: "^2.10.0" },
+                "@tauri-apps/plugin-fs": { crate: "tauri-plugin-fs", fallback: "^2.8.0" },
+                "@tauri-apps/plugin-dialog": { crate: "tauri-plugin-dialog", fallback: "^2.9.0" }
+              };
+              for (const sec of ["dependencies", "devDependencies"]) {
+                if (!pkg[sec]) continue;
+                for (const [npmPkg, cfg] of Object.entries(map)) {
+                  if (!pkg[sec][npmPkg]) continue;
+                  const re = new RegExp(cfg.crate + "\\s*=\\s*\"([^\"]+)\"");
+                  const m = cargo.match(re);
+                  if (m) {
+                    const ver = m[1].replace(/^[\\^~>=<\\s]+/, "").split(",")[0].trim();
+                    const parts = ver.split(".");
+                    pkg[sec][npmPkg] = parts.length >= 2 ? "^" + parts[0] + "." + parts[1] + ".0" : "^" + ver;
+                  } else {
+                    pkg[sec][npmPkg] = cfg.fallback;
+                  }
+                }
+              }
+              fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+            '
+            rm -f bun.lock bun.lockb package-lock.json yarn.lock pnpm-lock.yaml
+          fi
+
+      - name: Install dependencies
+        run: bun install
+
       - name: Prepare Tauri, Custom Icon & Force Landscape
         run: |
           if [ -f "src-tauri/Cargo.toml" ]; then
@@ -19,7 +183,6 @@
 
           echo "Detected ICON_SRC: ${ICON_SRC:-NONE}"
 
-          # Helper function to convert/resize any image into PNG at target path
           write_png() {
             local src="$1"
             local dst="$2"
@@ -54,7 +217,6 @@ PYEOF
 
           RES_DIR="src-tauri/gen/android/app/src/main/res"
           if [ -n "$ICON_SRC" ] && [ -d "$RES_DIR" ]; then
-            # Replace legacy mipmap pngs
             for dir in "$RES_DIR"/mipmap-*; do
               [ -d "$dir" ] || continue
               for target in "$dir"/ic_launcher*.png; do
@@ -62,10 +224,8 @@ PYEOF
               done
             done
 
-            # Also place direct PNGs in drawable so adaptive XMLs can reference them cleanly
             write_png "$ICON_SRC" "$RES_DIR/drawable/carrasco_app_icon.png" 512
 
-            # Point adaptive icon XMLs directly to carrasco_app_icon
             for xml_file in "$RES_DIR"/mipmap-anydpi-v26/ic_launcher.xml "$RES_DIR"/mipmap-anydpi-v26/ic_launcher_round.xml; do
               if [ -f "$xml_file" ]; then
                 cat > "$xml_file" <<'XMLEOF'
@@ -94,3 +254,21 @@ XMLEOF
               console.log("Updated AndroidManifest.xml to sensorLandscape");
             '
           fi
+
+      - name: Build Frontend & Android APK
+        run: |
+          bun run build
+          bunx @tauri-apps/cli android build --apk --debug
+
+      - name: Collect APK / AAB outputs
+        run: |
+          mkdir -p apk-artifact
+          find . -type f \( -name "*.apk" -o -name "*.aab" \) ! -path "./apk-artifact/*" -exec cp -v {} apk-artifact/ \;
+          ls -lh apk-artifact/ || true
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrasco-studio-apk-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apk-artifact/*
+          if-no-files-found: warn
