@@ -65,6 +65,27 @@ function fileFromBytes(bytes: number[] | Uint8Array, pathOrName: string): File {
   return new File([copy.buffer], name, { type: guessMimeFromName(name) });
 }
 
+// Must call input.click() synchronously so the tap still counts as a user gesture.
+function pickWithFileInput(extensions: string[], multiple?: boolean): Promise<File[]> {
+  if (typeof document === 'undefined') return Promise.resolve([]);
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = Boolean(multiple);
+    if (extensions.includes('wav')) input.accept = 'audio/*';
+    else if (extensions.includes('mid')) input.accept = '.mid,.midi';
+    input.style.display = 'none';
+    const done = (files: File[]) => {
+      input.remove();
+      resolve(files);
+    };
+    input.onchange = () => done(Array.from(input.files ?? []));
+    input.oncancel = () => done([]);
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
 export async function openDesktopFiles(options: {
   title: string;
   filterName: string;
@@ -72,7 +93,12 @@ export async function openDesktopFiles(options: {
   multiple?: boolean;
 }): Promise<File[]> {
   const bridge = getTauriBridge();
-  if (!bridge?.dialog?.open || !bridge?.core?.invoke) return [];
+  if (!bridge?.dialog?.open || !bridge?.core?.invoke) {
+    // No native dialog (Android APK, or Tauri without withGlobalTauri):
+    // use the standard file picker. Callers that pass no `extensions`
+    // keep their own <input> fallback.
+    return options.extensions ? pickWithFileInput(options.extensions, options.multiple) : [];
+  }
 
   try {
     const selected = await bridge.dialog.open({
