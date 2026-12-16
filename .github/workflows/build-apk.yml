@@ -38,13 +38,100 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
+      - name: Reconstruct project folders & fix imports
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+
+            fs.mkdirSync("src", { recursive: true });
+            fs.mkdirSync("public", { recursive: true });
+            fs.mkdirSync("src-tauri/src", { recursive: true });
+            fs.mkdirSync("src-tauri/icons", { recursive: true });
+
+            const rootFiles = fs.readdirSync(".").filter(f => fs.statSync(f).isFile());
+
+            // 1. Move Rust / Tauri files into src-tauri/
+            for (const f of ["Cargo.toml", "tauri.conf.json", "build.rs"]) {
+              if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri", f));
+            }
+            for (const f of ["lib.rs", "main.rs"]) {
+              if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri/src", f));
+            }
+            for (const f of rootFiles) {
+              if (/^(32x32|128x128|128x128@2x|icon)\.(png|ico|icns)$/i.test(f)) {
+                fs.copyFileSync(f, path.join("src-tauri/icons", f));
+              }
+              if (/^(pwa-|favicon-|apple-touch-icon|icon\.svg|workbox-|sw\.js|registerSW\.js)/i.test(f)) {
+                fs.copyFileSync(f, path.join("public", f));
+              }
+            }
+
+            // 2. Move frontend TS/TSX/CSS/data JSON into src/
+            const keepInRoot = new Set(["vite.config.ts", "vite.config.js", "eslint.config.js", "tsconfig.json", "package.json", "bun.lock"]);
+            for (const f of fs.readdirSync(".")) {
+              if (!fs.statSync(f).isFile() || keepInRoot.has(f)) continue;
+              if (/\.(tsx|ts|jsx|js|css)$/i.test(f) && !/^(workbox-|sw\.js|registerSW\.js)/i.test(f)) {
+                fs.renameSync(f, path.join("src", f));
+              } else if (f === "default.json" || f === "metadata.json") {
+                fs.renameSync(f, path.join("src", f));
+              }
+            }
+
+            // 3. Build map of all files inside src/ by basename (without extension)
+            const srcFiles = fs.readdirSync("src");
+            const byBase = new Map();
+            for (const f of srcFiles) {
+              const ext = path.extname(f);
+              const base = f.slice(0, -ext.length);
+              if (!byBase.has(base)) byBase.set(base, f);
+            }
+
+            // 4. Rewrite relative imports in src/ to point directly to ./<filename>
+            for (const f of srcFiles) {
+              if (!/\.(tsx|ts|jsx|js|css)$/i.test(f)) continue;
+              const full = path.join("src", f);
+              let code = fs.readFileSync(full, "utf8");
+              code = code.replace(/(from\s+["'\'']|import\s*\(\s*["'\'']|import\s+["'\''])(\.[^"'\'']+)["'\'']/g, (match, prefix, relPath) => {
+                const clean = relPath.split("?")[0].split("#")[0];
+                const rawBase = path.basename(clean).replace(/\.(tsx|ts|jsx|js)$/i, "");
+                if (byBase.has(rawBase)) {
+                  const target = byBase.get(rawBase).replace(/\.(tsx|ts|jsx|js)$/i, "");
+                  const quote = prefix.endsWith("\"") ? "\"" : "\x27";
+                  return `${prefix}./${target}${quote}`;
+                }
+                return match;
+              });
+              fs.writeFileSync(full, code);
+            }
+
+            // 5. Fix index.html script entry
+            if (fs.existsSync("index.html")) {
+              let html = fs.readFileSync("index.html", "utf8");
+              html = html.replace(/src=["'\''][^"'\'']*main\.(tsx|ts|jsx|js)["'\'']/g, "src=\"/src/main.tsx\"");
+              fs.writeFileSync("index.html", html);
+            }
+
+            // 6. Fix tauri.conf.json frontendDist & icon paths
+            const tauriConfPath = "src-tauri/tauri.conf.json";
+            if (fs.existsSync(tauriConfPath)) {
+              const conf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8"));
+              if (conf.build) {
+                conf.build.frontendDist = "../dist";
+                if (conf.build.distDir) conf.build.distDir = "../dist";
+              }
+              fs.writeFileSync(tauriConfPath, JSON.stringify(conf, null, 2) + "\n");
+            }
+          '
+          ls -la src/ src-tauri/
+
       - name: Align Tauri JS versions with Cargo.toml
         run: |
           if [ -f "package.json" ]; then
             node -e '
               const fs = require("fs");
               const pkgPath = "package.json";
-              const cargoPath = fs.existsSync("src-tauri/Cargo.toml") ? "src-tauri/Cargo.toml" : (fs.existsSync("Cargo.toml") ? "Cargo.toml" : null);
+              const cargoPath = fs.existsSync("src-tauri/Cargo.toml") ? "src-tauri/Cargo.toml" : null;
               const cargo = cargoPath ? fs.readFileSync(cargoPath, "utf8") : "";
               const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
               const map = {
@@ -74,78 +161,27 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: |
-          if [ -f "package.json" ]; then bun install; else bun init -y; fi
+        run: bun install
 
-      - name: Ensure frontend entry exists
+      - name: Prepare Tauri & Cargo crate types
         run: |
-          mkdir -p src
-          [ -f "src/main.tsx" ] || printf 'import React from "react";\nimport ReactDOM from "react-dom/client";\nconst el = document.getElementById("root") || document.body.appendChild(document.createElement("div"));\nReactDOM.createRoot(el).render(React.createElement("h1", null, "CARRASCO STUDIO"));\n' > src/main.tsx
-          [ -f "src/sw.ts" ] || printf 'self.addEventListener("install", () => {});\nself.addEventListener("activate", () => {});\n' > src/sw.ts
-
-      - name: Init Tauri
-        run: |
-          if [ ! -d "src-tauri" ]; then
-            bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
+          if [ -f "src-tauri/Cargo.toml" ]; then
+            sed -i 's/static_lib/staticlib/g' src-tauri/Cargo.toml
+            if ! grep -q '^\[lib\]' src-tauri/Cargo.toml 2>/dev/null; then
+              printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> src-tauri/Cargo.toml
+            fi
           fi
-          for dir in "." "src-tauri"; do
-            mkdir -p "$dir/icons"
-            cp *.png "$dir/icons/" 2>/dev/null || true
-            if [ ! -f "$dir/icons/32x32.png" ]; then
-              python3 -c 'import struct,zlib; w,h=32,32; raw=b"".join(b"\x00"+b"\x20\x80\xff\xff"*w for _ in range(h)); png=b"\x89PNG\r\n\x1a\n"+struct.pack("!I4s",13,b"IHDR")+struct.pack("!IIBBBBB",w,h,8,6,0,0,0); png+=struct.pack("!I4sI",len(raw),b"IDAT"+zlib.compress(raw),zlib.crc32(b"IDAT"+zlib.compress(raw))&0xffffffff)+struct.pack("!I4sI",0,b"IEND",zlib.crc32(b"IEND")&0xffffffff); open("'"$dir"'/icons/32x32.png","wb").write(png)'
-            fi
-            if [ -f "$dir/Cargo.toml" ]; then
-              sed -i 's/static_lib/staticlib/g' "$dir/Cargo.toml"
-              mkdir -p "$dir/src"
-              if [ ! -f "$dir/src/lib.rs" ]; then
-                printf '#[cfg_attr(mobile, tauri::mobile_entry_point)]\npub fn run() { tauri::Builder::default().run(tauri::generate_context!()).expect("error"); }\n' > "$dir/src/lib.rs"
-              fi
-              if ! grep -q '^\[lib\]' "$dir/Cargo.toml" 2>/dev/null; then
-                printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> "$dir/Cargo.toml"
-              fi
-            fi
-          done
-
-      - name: Init Tauri Android
-        run: |
           if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
             bunx @tauri-apps/cli android init || true
           fi
 
-      - name: Patch startup timeout & inspect build
+      - name: Build Frontend & Android APK
         run: |
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            function walk(dir) {
-              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-                if (["node_modules", ".git", "src-tauri", "dist", "apk-artifact"].includes(entry.name)) continue;
-                const full = path.join(dir, entry.name);
-                if (entry.isDirectory()) walk(full);
-                else if (/\.(ts|tsx|js|jsx|html)$/i.test(entry.name)) {
-                  let txt = fs.readFileSync(full, "utf8");
-                  if (txt.includes("timed out while loading modules") || txt.includes("Unable to Load")) {
-                    console.log("Found startup check in:", full);
-                    txt = txt.replace(/(\d{3,5})/g, (num) => {
-                      const n = Number(num);
-                      return n >= 2000 && n <= 30000 ? "120000" : num;
-                    });
-                    fs.writeFileSync(full, txt);
-                  }
-                }
-              }
-            }
-            walk(".");
-          ' || true
           if [ -f "index.html" ]; then
             sed -i 's/<head>/<head><script>window.addEventListener("error",e=>document.body.innerHTML+="<pre style=color:#ff6b6b;padding:12px;white-space:pre-wrap>"+(e.message||e.filename)+"<\/pre>");window.addEventListener("unhandledrejection",e=>document.body.innerHTML+="<pre style=color:#ffd166;padding:12px;white-space:pre-wrap>"+e.reason+"<\/pre>");<\/script>/' index.html
           fi
-
-      - name: Build Android APK
-        run: |
-          if [ -f "package.json" ] && grep -q '"build"' package.json; then bun run build || true; fi
-          ls -la dist || true
-          [ -d "dist" ] && mkdir -p ../dist && cp -r dist/* ../dist/ 2>/dev/null || true
+          bun run build
+          ls -la dist/
           bunx @tauri-apps/cli android build --apk --debug
 
       - name: Collect APK / AAB outputs
