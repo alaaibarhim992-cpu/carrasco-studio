@@ -99,3 +99,69 @@ EOF
           name: carrasco-studio-apk
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
+
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f "package.json" ]; then
+            bun install
+          else
+            bun init -y
+          fi
+
+      - name: Initialize Tauri if src-tauri is missing
+        run: |
+          if [ ! -d "src-tauri" ]; then
+            bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
+          fi
+
+      - name: Ensure Rust lib target exists
+        run: |
+          if [ -d "src-tauri" ]; then
+            mkdir -p src-tauri/src
+            if [ ! -f "src-tauri/src/lib.rs" ]; then
+              cat <<'EOF' > src-tauri/src/lib.rs
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+  tauri::Builder::default()
+    .run(tauri::generate_context!())
+    .expect("error while running tauri application");
+}
+EOF
+            fi
+            if ! grep -q '^\[lib\]' src-tauri/Cargo.toml 2>/dev/null; then
+              cat <<'EOF' >> src-tauri/Cargo.toml
+
+[lib]
+name = "carrasco_studio_lib"
+path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
+EOF
+            fi
+          fi
+
+      - name: Initialize Tauri Android if needed
+        run: |
+          if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
+            bunx @tauri-apps/cli android init || true
+          fi
+
+      - name: Build Android APK
+        run: |
+          if [ -d "src-tauri" ]; then
+            bunx @tauri-apps/cli android build --apk
+          else
+            echo "Still missing src-tauri"
+            exit 1
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrasco-studio-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
