@@ -1,0 +1,185 @@
+name: Build Windows App
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Reconstruct project folders & fix imports
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+
+            fs.mkdirSync("src", { recursive: true });
+            fs.mkdirSync("public", { recursive: true });
+            fs.mkdirSync("src-tauri/src", { recursive: true });
+            fs.mkdirSync("src-tauri/icons", { recursive: true });
+
+            const rootFiles = fs.readdirSync(".").filter(f => fs.statSync(f).isFile());
+            if (fs.existsSync("default.json") && fs.readFileSync("default.json", "utf8").includes("permissions")) { fs.mkdirSync("src-tauri/capabilities", { recursive: true }); fs.copyFileSync("default.json", "src-tauri/capabilities/default.json"); }
+
+            for (const f of ["Cargo.toml", "tauri.conf.json", "build.rs"]) {
+              if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri", f));
+            }
+            for (const f of ["lib.rs", "main.rs"]) {
+              if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri/src", f));
+            }
+            for (const f of rootFiles) {
+              if (/^(32x32|128x128|128x128@2x|icon)\.(png|ico|icns)$/i.test(f)) {
+                fs.copyFileSync(f, path.join("src-tauri/icons", f));
+              }
+              if (/^(pwa-|favicon-|apple-touch-icon|icon\.svg|workbox-|sw\.js|registerSW\.js)/i.test(f)) {
+                fs.copyFileSync(f, path.join("public", f));
+              }
+            }
+
+            const keepInRoot = new Set(["vite.config.ts", "vite.config.js", "eslint.config.js", "tsconfig.json", "package.json", "bun.lock"]);
+            for (const f of fs.readdirSync(".")) {
+              if (!fs.statSync(f).isFile() || keepInRoot.has(f)) continue;
+              if (/\.(tsx|ts|jsx|js|css)$/i.test(f) && !/^(workbox-|sw\.js|registerSW\.js)/i.test(f)) {
+                fs.renameSync(f, path.join("src", f));
+              } else if (f === "default.json" || f === "metadata.json") {
+                fs.renameSync(f, path.join("src", f));
+              }
+            }
+
+            const srcFiles = fs.readdirSync("src");
+            const byBase = new Map();
+            for (const f of srcFiles) {
+              const ext = path.extname(f);
+              const base = f.slice(0, -ext.length);
+              if (!byBase.has(base)) byBase.set(base, f);
+            }
+
+            for (const f of srcFiles) {
+              if (!/\.(tsx|ts|jsx|js|css)$/i.test(f)) continue;
+              const full = path.join("src", f);
+              let code = fs.readFileSync(full, "utf8");
+              code = code.replace(/(from\s+["\x27]|import\s*\(\s*["\x27]|import\s+["\x27"])(\.[^"\x27]+)["\x27"]/g, (match, prefix, relPath) => {
+                const clean = relPath.split("?")[0].split("#")[0];
+                const rawBase = path.basename(clean).replace(/\.(tsx|ts|jsx|js)$/i, "");
+                if (byBase.has(rawBase)) {
+                  const target = byBase.get(rawBase).replace(/\.(tsx|ts|jsx|js)$/i, "");
+                  const quote = prefix.endsWith("\"") ? "\"" : "\x27";
+                  return `${prefix}./${target}${quote}`;
+                }
+                return match;
+              });
+              fs.writeFileSync(full, code);
+            }
+
+            if (fs.existsSync("index.html")) {
+              let html = fs.readFileSync("index.html", "utf8");
+              html = html.replace(/src=["\x27][^"\x27]*main\.(tsx|ts|jsx|js)["\x27"]/g, "src=\"/src/main.tsx\"");
+              fs.writeFileSync("index.html", html);
+            }
+
+            const tauriConfPath = "src-tauri/tauri.conf.json";
+            if (fs.existsSync(tauriConfPath)) {
+              const conf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8"));
+              if (conf.build) {
+                conf.build.frontendDist = "../dist";
+                if (conf.build.distDir) conf.build.distDir = "../dist";
+              }
+              fs.writeFileSync(tauriConfPath, JSON.stringify(conf, null, 2) + "\n");
+            }
+          '
+
+      - name: Align Tauri JS versions with Cargo.toml
+        run: |
+          if [ -f "package.json" ]; then
+            node -e '
+              const fs = require("fs");
+              const pkgPath = "package.json";
+              const cargoPath = fs.existsSync("src-tauri/Cargo.toml") ? "src-tauri/Cargo.toml" : null;
+              const cargo = cargoPath ? fs.readFileSync(cargoPath, "utf8") : "";
+              const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+              const map = {
+                "@tauri-apps/api": { crate: "tauri", fallback: "^2.13.0" },
+                "@tauri-apps/cli": { crate: "tauri-cli", fallback: "^2.10.0" },
+                "@tauri-apps/plugin-fs": { crate: "tauri-plugin-fs", fallback: "^2.8.0" },
+                "@tauri-apps/plugin-dialog": { crate: "tauri-plugin-dialog", fallback: "^2.9.0" }
+              };
+              for (const sec of ["dependencies", "devDependencies"]) {
+                if (!pkg[sec]) continue;
+                for (const [npmPkg, cfg] of Object.entries(map)) {
+                  if (!pkg[sec][npmPkg]) continue;
+                  const re = new RegExp(cfg.crate + "\\s*=\\s*\"([^\"]+)\"");
+                  const m = cargo.match(re);
+                  if (m) {
+                    const ver = m[1].replace(/^[\\^~>=<\\s]+/, "").split(",")[0].trim();
+                    const parts = ver.split(".");
+                    pkg[sec][npmPkg] = parts.length >= 2 ? "^" + parts[0] + "." + parts[1] + ".0" : "^" + ver;
+                  } else {
+                    pkg[sec][npmPkg] = cfg.fallback;
+                  }
+                }
+              }
+              fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+            '
+            rm -f bun.lock bun.lockb package-lock.json yarn.lock pnpm-lock.yaml
+          fi
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Prepare Tauri & icons
+        run: |
+          if [ -f "src-tauri/Cargo.toml" ]; then
+            sed -i 's/static_lib/staticlib/g' src-tauri/Cargo.toml
+            if ! grep -q '^\[lib\]' src-tauri/Cargo.toml 2>/dev/null; then
+              printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> src-tauri/Cargo.toml
+            fi
+          fi
+
+          ICON_SRC=""
+          for f in app-icon.png app-icon.webp app-icon.jpg Meta_AI_*.webp Meta_AI_*.png Meta_AI_*.jpg pwa-512x512.png icon.png 128x128@2x.png; do
+            if [ -f "$f" ]; then
+              ICON_SRC="$f"
+              break
+            fi
+          done
+
+          if [ -z "$ICON_SRC" ]; then
+            echo "::error::No icon image found"
+            exit 1
+          fi
+          python -m pip install -q pillow
+          python -c "from PIL import Image; Image.open('$ICON_SRC').convert('RGBA').resize((1024, 1024)).save('icon-1024.png')"
+          bunx @tauri-apps/cli icon icon-1024.png
+
+      - name: Build Windows installer
+        run: |
+          bun run build
+          bunx @tauri-apps/cli build --bundles nsis
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrasco-studio-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          overwrite: true
