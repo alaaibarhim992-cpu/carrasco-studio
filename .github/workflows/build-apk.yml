@@ -51,7 +51,6 @@ jobs:
 
             const rootFiles = fs.readdirSync(".").filter(f => fs.statSync(f).isFile());
 
-            // 1. Move Rust / Tauri files into src-tauri/
             for (const f of ["Cargo.toml", "tauri.conf.json", "build.rs"]) {
               if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri", f));
             }
@@ -67,7 +66,6 @@ jobs:
               }
             }
 
-            // 2. Move frontend TS/TSX/CSS/data JSON into src/
             const keepInRoot = new Set(["vite.config.ts", "vite.config.js", "eslint.config.js", "tsconfig.json", "package.json", "bun.lock"]);
             for (const f of fs.readdirSync(".")) {
               if (!fs.statSync(f).isFile() || keepInRoot.has(f)) continue;
@@ -78,7 +76,6 @@ jobs:
               }
             }
 
-            // 3. Build map of all files inside src/ by basename
             const srcFiles = fs.readdirSync("src");
             const byBase = new Map();
             for (const f of srcFiles) {
@@ -87,7 +84,6 @@ jobs:
               if (!byBase.has(base)) byBase.set(base, f);
             }
 
-            // 4. Rewrite relative imports in src/
             for (const f of srcFiles) {
               if (!/\.(tsx|ts|jsx|js|css)$/i.test(f)) continue;
               const full = path.join("src", f);
@@ -105,14 +101,12 @@ jobs:
               fs.writeFileSync(full, code);
             }
 
-            // 5. Fix index.html script entry
             if (fs.existsSync("index.html")) {
               let html = fs.readFileSync("index.html", "utf8");
               html = html.replace(/src=["'\''][^"'\'']*main\.(tsx|ts|jsx|js)["'\'']/g, "src=\"/src/main.tsx\"");
               fs.writeFileSync("index.html", html);
             }
 
-            // 6. Fix tauri.conf.json frontendDist
             const tauriConfPath = "src-tauri/tauri.conf.json";
             if (fs.existsSync(tauriConfPath)) {
               const conf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8"));
