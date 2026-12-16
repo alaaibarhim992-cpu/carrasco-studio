@@ -45,6 +45,102 @@ jobs:
               const fs = require("fs");
               const pkgPath = "package.json";
               const cargoPath = fs.existsSync("src-tauri/Cargo.toml") ? "src-tauri/Cargo.toml" : (fs.existsSync("Cargo.toml") ? "Cargo.toml" : null);
+              const cargo = cargoPath ? fs.readFileSync(cargoPath, "utf8") : "";
+              const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+              const map = {
+                "@tauri-apps/api": { crate: "tauri", fallback: "^2.13.0" },
+                "@tauri-apps/cli": { crate: "tauri-cli", fallback: "^2.10.0" },
+                "@tauri-apps/plugin-fs": { crate: "tauri-plugin-fs", fallback: "^2.8.0" },
+                "@tauri-apps/plugin-dialog": { crate: "tauri-plugin-dialog", fallback: "^2.9.0" }
+              };
+              for (const sec of ["dependencies", "devDependencies"]) {
+                if (!pkg[sec]) continue;
+                for (const [npmPkg, cfg] of Object.entries(map)) {
+                  if (!pkg[sec][npmPkg]) continue;
+                  const re = new RegExp(cfg.crate + "\\s*=\\s*\"([^\"]+)\"");
+                  const m = cargo.match(re);
+                  if (m) {
+                    const ver = m[1].replace(/^[\\^~>=<\\s]+/, "").split(",")[0].trim();
+                    const parts = ver.split(".");
+                    pkg[sec][npmPkg] = parts.length >= 2 ? "^" + parts[0] + "." + parts[1] + ".0" : "^" + ver;
+                  } else {
+                    pkg[sec][npmPkg] = cfg.fallback;
+                  }
+                }
+              }
+              fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+            '
+            rm -f bun.lock bun.lockb package-lock.json yarn.lock pnpm-lock.yaml
+          fi
+
+      - name: Install dependencies
+        run: |
+          if [ -f "package.json" ]; then bun install; else bun init -y; fi
+
+      - name: Ensure frontend entry exists
+        run: |
+          mkdir -p src
+          [ -f "src/main.tsx" ] || printf 'import React from "react";\nimport ReactDOM from "react-dom/client";\nconst el = document.getElementById("root") || document.body.appendChild(document.createElement("div"));\nReactDOM.createRoot(el).render(React.createElement("h1", null, "CARRASCO STUDIO"));\n' > src/main.tsx
+          [ -f "src/sw.ts" ] || printf 'self.addEventListener("install", () => {});\nself.addEventListener("activate", () => {});\n' > src/sw.ts
+
+      - name: Init Tauri
+        run: |
+          if [ ! -d "src-tauri" ]; then
+            bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
+          fi
+          for dir in "." "src-tauri"; do
+            mkdir -p "$dir/icons"
+            cp *.png "$dir/icons/" 2>/dev/null || true
+            if [ ! -f "$dir/icons/32x32.png" ]; then
+              python3 -c 'import struct,zlib; w,h=32,32; raw=b"".join(b"\x00"+b"\x20\x80\xff\xff"*w for _ in range(h)); png=b"\x89PNG\r\n\x1a\n"+struct.pack("!I4s",13,b"IHDR")+struct.pack("!IIBBBBB",w,h,8,6,0,0,0); png+=struct.pack("!I4sI",len(raw),b"IDAT"+zlib.compress(raw),zlib.crc32(b"IDAT"+zlib.compress(raw))&0xffffffff)+struct.pack("!I4sI",0,b"IEND",zlib.crc32(b"IEND")&0xffffffff); open("'"$dir"'/icons/32x32.png","wb").write(png)'
+            fi
+            if [ -f "$dir/Cargo.toml" ]; then
+              sed -i 's/static_lib/staticlib/g' "$dir/Cargo.toml"
+              mkdir -p "$dir/src"
+              if [ ! -f "$dir/src/lib.rs" ]; then
+                printf '#[cfg_attr(mobile, tauri::mobile_entry_point)]\npub fn run() { tauri::Builder::default().run(tauri::generate_context!()).expect("error"); }\n' > "$dir/src/lib.rs"
+              fi
+              if ! grep -q '^\[lib\]' "$dir/Cargo.toml" 2>/dev/null; then
+                printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> "$dir/Cargo.toml"
+              fi
+            fi
+          done
+
+      - name: Init Tauri Android
+        run: |
+          if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
+            bunx @tauri-apps/cli android init || true
+          fi
+
+      - name: Build Android APK
+        run: |
+          if [ -f "package.json" ] && grep -q '"build"' package.json; then bun run build || true; fi
+          [ -d "dist" ] && mkdir -p ../dist && cp -r dist/* ../dist/ 2>/dev/null || true
+          bunx @tauri-apps/cli android build --apk --debug
+
+      - name: Collect APK / AAB outputs
+        run: |
+          mkdir -p apk-artifact
+          find . -type f \( -name "*.apk" -o -name "*.aab" \) ! -path "./apk-artifact/*" -exec cp -v {} apk-artifact/ \;
+          ls -lh apk-artifact/ || true
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrasco-studio-apk
+          path: apk-artifact/*
+          if-no-files-found: warn
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Align Tauri JS versions with Cargo.toml
+        run: |
+          if [ -f "package.json" ]; then
+            node -e '
+              const fs = require("fs");
+              const pkgPath = "package.json";
+              const cargoPath = fs.existsSync("src-tauri/Cargo.toml") ? "src-tauri/Cargo.toml" : (fs.existsSync("Cargo.toml") ? "Cargo.toml" : null);
               if (!cargoPath) process.exit(0);
               const cargo = fs.readFileSync(cargoPath, "utf8");
               const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
