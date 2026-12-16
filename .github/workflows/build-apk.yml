@@ -40,6 +40,47 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Install frontend dependencies
+        run: |
+          if [ -f "package.json" ]; then
+            bun install
+          else
+            bun init -y
+          fi
+
+      - name: Initialize Tauri if src-tauri is missing
+        run: |
+          if [ ! -d "src-tauri" ]; then
+            bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
+          fi
+
+      - name: Initialize Tauri Android if needed
+        run: |
+          if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
+            bunx @tauri-apps/cli android init || true
+          fi
+
+      - name: Build Android APK
+        run: |
+          if [ -d "src-tauri" ]; then
+            bunx @tauri-apps/cli android build --apk
+          else
+            echo "Still missing src-tauri"
+            exit 1
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrasco-studio-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Install frontend dependencies
         run: bun install
 
       - name: Initialize Tauri Android if needed
