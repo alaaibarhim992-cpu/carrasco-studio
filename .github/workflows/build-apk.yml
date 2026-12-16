@@ -47,9 +47,17 @@ jobs:
           if [ ! -d "src-tauri" ]; then
             bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
           fi
-          mkdir -p src-tauri/src
-          [ -f "src-tauri/src/lib.rs" ] || printf '#[cfg_attr(mobile, tauri::mobile_entry_point)]\npub fn run() { tauri::Builder::default().run(tauri::generate_context!()).expect("error"); }\n' > src-tauri/src/lib.rs
-          grep -q '^\[lib\]' src-tauri/Cargo.toml 2>/dev/null || printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> src-tauri/Cargo.toml
+          for dir in "." "src-tauri"; do
+            if [ -f "$dir/Cargo.toml" ]; then
+              mkdir -p "$dir/src"
+              if [ ! -f "$dir/src/lib.rs" ]; then
+                printf '#[cfg_attr(mobile, tauri::mobile_entry_point)]\npub fn run() { tauri::Builder::default().run(tauri::generate_context!()).expect("error"); }\n' > "$dir/src/lib.rs"
+              fi
+              if ! grep -q '^\[lib\]' "$dir/Cargo.toml" 2>/dev/null; then
+                printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> "$dir/Cargo.toml"
+              fi
+            fi
+          done
 
       - name: Init Tauri Android
         run: |
