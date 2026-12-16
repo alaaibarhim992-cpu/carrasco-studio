@@ -114,6 +114,7 @@ jobs:
         run: |
           if [ -f "package.json" ] && grep -q '"build"' package.json; then bun run build || true; fi
           [ -d "dist" ] && mkdir -p ../dist && cp -r dist/* ../dist/ 2>/dev/null || true
+          bunx @tauri-apps/cli android build --apk --debug || true
           bunx @tauri-apps/cli android build --apk
 
       - name: Collect APK / AAB outputs
