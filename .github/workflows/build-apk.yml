@@ -256,7 +256,7 @@ jobs:
       - name: Build Frontend & Android APK
         run: |
           bun run build
-          bunx @tauri-apps/cli android build --apk --debug
+          bunx @tauri-apps/cli android build --apk --target aarch64 armv7
 
       - name: Collect APK / AAB outputs
         run: |
@@ -266,6 +266,7 @@ jobs:
 
       - name: Sign APK with fixed key
         run: |
+          mv apk-artifact/*.apk apk-artifact/carrasco-studio.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           for apk in apk-artifact/*.apk; do
             "$APKSIGNER" sign --ks "$RUNNER_TEMP/signing.keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v4-signing-enabled false "$apk"
