@@ -9,6 +9,9 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -19,7 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -27,13 +30,40 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Install frontend dependencies
+        run: bun install
+
+      - name: Initialize Tauri Android if needed
+        run: |
+          if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
+            bun run tauri android init || npx tauri android init
+          fi
+
+      - name: Build Android APK
+        run: |
+          if [ -d "src-tauri" ]; then
+            bun run tauri android build --apk || npx tauri android build --apk
+          else
+            echo "src-tauri directory not found — make sure src-tauri is uploaded to the repository."
+            exit 1
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrasco-studio-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+
 
       - name: Install frontend dependencies
         run: bun install
