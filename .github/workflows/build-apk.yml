@@ -244,6 +244,13 @@ jobs:
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
             grep -q 'RECORD_AUDIO' "$MANIFEST" || sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n<application/' "$MANIFEST"
+            grep -o 'android:configChanges="[^"]*"' "$MANIFEST" || echo "no configChanges in template"
+            CFG='orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|density|fontScale|colorMode|touchscreen|mcc|mnc'
+            if grep -q 'android:configChanges=' "$MANIFEST"; then
+              sed -i "s/android:configChanges=\"[^\"]*\"/android:configChanges=\"$CFG\"/g" "$MANIFEST"
+            else
+              sed -i "s/<activity /<activity android:configChanges=\"$CFG\" /" "$MANIFEST"
+            fi
             sed -i 's/android:screenOrientation="[^"]*"/android:screenOrientation="sensorLandscape"/g' "$MANIFEST"
             grep -q 'android:screenOrientation=' "$MANIFEST" || sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" /' "$MANIFEST"
           fi
