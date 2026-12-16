@@ -1,76 +1,21 @@
-name: Build Android APK
-
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-
-jobs:
-  build-android:
-    runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-      - name: Install dependencies
+      - name: Ensure frontend entry exists
         run: |
-          if [ -f "package.json" ]; then bun install; else bun init -y; fi
+          mkdir -p src
+          if [ ! -f "src/main.tsx" ]; then
+            cat <<'EOF' > src/main.tsx
+import React from "react";
+import ReactDOM from "react-dom/client";
 
-      - name: Init Tauri
-        run: |
-          if [ ! -d "src-tauri" ]; then
-            bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
+const rootEl = document.getElementById("root") || document.body.appendChild(document.createElement("div"));
+rootEl.id = "root";
+
+ReactDOM.createRoot(rootEl).render(
+  <React.StrictMode>
+    <main style={{ fontFamily: "sans-serif", padding: "2rem" }}>
+      <h1>CARRASCO STUDIO</h1>
+      <p>Mobile build initialized.</p>
+    </main>
+  </React.StrictMode>
+);
+EOF
           fi
-          for dir in "." "src-tauri"; do
-            if [ -f "$dir/Cargo.toml" ]; then
-              mkdir -p "$dir/src"
-              if [ ! -f "$dir/src/lib.rs" ]; then
-                printf '#[cfg_attr(mobile, tauri::mobile_entry_point)]\npub fn run() { tauri::Builder::default().run(tauri::generate_context!()).expect("error"); }\n' > "$dir/src/lib.rs"
-              fi
-              if ! grep -q '^\[lib\]' "$dir/Cargo.toml" 2>/dev/null; then
-                printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> "$dir/Cargo.toml"
-              fi
-            fi
-          done
-
-      - name: Init Tauri Android
-        run: |
-          if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
-            bunx @tauri-apps/cli android init || true
-          fi
-
-      - name: Build Android APK
-        run: bunx @tauri-apps/cli android build --apk
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: carrasco-studio-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
