@@ -50,7 +50,10 @@ jobs:
             fs.mkdirSync("src-tauri/icons", { recursive: true });
 
             const rootFiles = fs.readdirSync(".").filter(f => fs.statSync(f).isFile());
-            if (fs.existsSync("default.json") && fs.readFileSync("default.json", "utf8").includes("permissions")) { fs.mkdirSync("src-tauri/capabilities", { recursive: true }); fs.copyFileSync("default.json", "src-tauri/capabilities/default.json"); }
+            if (fs.existsSync("default.json") && fs.readFileSync("default.json", "utf8").includes("permissions")) {
+              fs.mkdirSync("src-tauri/capabilities", { recursive: true });
+              fs.copyFileSync("default.json", "src-tauri/capabilities/default.json");
+            }
 
             for (const f of ["Cargo.toml", "tauri.conf.json", "build.rs"]) {
               if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri", f));
@@ -157,7 +160,7 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Prepare Tauri, Custom Icon & Force Landscape
+      - name: Prepare Tauri, Custom Icon, Permissions & Force Landscape
         run: |
           if [ -f "src-tauri/Cargo.toml" ]; then
             sed -i 's/static_lib/staticlib/g' src-tauri/Cargo.toml
@@ -220,7 +223,7 @@ jobs:
 
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
-            grep -q 'RECORD_AUDIO' "$MANIFEST" || sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n<application/' "$MANIFEST"
+            grep -q 'RECORD_AUDIO' "$MANIFEST" || sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" \/>\n    <application/' "$MANIFEST"
             sed -i 's/android:screenOrientation="[^"]*"/android:screenOrientation="sensorLandscape"/g' "$MANIFEST"
             grep -q 'android:screenOrientation=' "$MANIFEST" || sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" /' "$MANIFEST"
           fi
@@ -230,17 +233,65 @@ jobs:
             grep -q 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE' "$MAIN_KT" || sed -i 's/super\.onCreate(savedInstanceState)/requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE\n    super.onCreate(savedInstanceState)/g' "$MAIN_KT"
           fi
 
+          # Setup a deterministic debug keystore so repeated installs/updates do not conflict
+          KEYSTORE_PATH="src-tauri/gen/android/app/carrasco-fixed.keystore"
+          if [ ! -f "$KEYSTORE_PATH" ]; then
+            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" \
+              -alias carrasco_key \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass carrasco123 -keypass carrasco123 \
+              -dname "CN=Carrasco Studio, OU=Audio, O=Carrasco, L=Cairo, S=Cairo, C=EG" >/dev/null 2>&1 || true
+          fi
+
+          for GRADLE_FILE in src-tauri/gen/android/app/build.gradle src-tauri/gen/android/app/build.gradle.kts; do
+            if [ -f "$GRADLE_FILE" ]; then
+              if [[ "$GRADLE_FILE" == *.kts ]]; then
+                grep -q 'carrasco-fixed.keystore' "$GRADLE_FILE" || python3 -c '
+p = "'"$GRADLE_FILE"'"
+s = open(p).read()
+cfg = """
+android {
+    signingConfigs {
+        create("carrascoDebug") {
+            storeFile = file("carrasco-fixed.keystore")
+            storePassword = "carrasco123"
+            keyAlias = "carrasco_key"
+            keyPassword = "carrasco123"
+        }
+    }
+}
+"""
+open(p, "w").write(s + "\n" + cfg)
+' 2>/dev/null || true
+              else
+                grep -q 'carrasco-fixed.keystore' "$GRADLE_FILE" || python3 -c '
+p = "'"$GRADLE_FILE"'"
+s = open(p).read()
+if "signingConfigs" not in s and "buildTypes" in s:
+    s = s.replace("buildTypes {", """signingConfigs {
+        carrascoDebug {
+            storeFile file("carrasco-fixed.keystore")
+            storePassword "carrasco123"
+            keyAlias "carrasco_key"
+            keyPassword "carrasco123"
+        }
+    }
+    buildTypes {""", 1)
+s = s.replace("debug {", "debug {\n            signingConfig signingConfigs.carrascoDebug")
+open(p, "w").write(s)
+' 2>/dev/null || true
+              fi
+            fi
+          done
       - name: Build Frontend & Android APK
         run: |
           bun run build
           bunx @tauri-apps/cli android build --apk --debug
-
       - name: Collect APK / AAB outputs
         run: |
           mkdir -p apk-artifact
           find . -type f \( -name "*.apk" -o -name "*.aab" \) ! -path "./apk-artifact/*" -exec cp -v {} apk-artifact/ \;
           ls -lh apk-artifact/ || true
-
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
