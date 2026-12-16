@@ -9,6 +9,8 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -35,6 +37,27 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Prepare fixed signing key
+        env:
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          if [ -z "$KEY_PASS" ]; then
+            echo "::error::Add a repository secret named KEY_PASS"
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/signing.keystore"
+          if [ -f signing.keystore.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -in signing.keystore.enc -out "$KS" -pass env:KEY_PASS
+          else
+            keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Carrasco Studio"
+            openssl enc -aes-256-cbc -pbkdf2 -in "$KS" -out signing.keystore.enc -pass env:KEY_PASS
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add signing.keystore.enc
+            git commit -m "Add encrypted signing key"
+            git push
+          fi
+
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
@@ -50,10 +73,7 @@ jobs:
             fs.mkdirSync("src-tauri/icons", { recursive: true });
 
             const rootFiles = fs.readdirSync(".").filter(f => fs.statSync(f).isFile());
-            if (fs.existsSync("default.json") && fs.readFileSync("default.json", "utf8").includes("permissions")) {
-              fs.mkdirSync("src-tauri/capabilities", { recursive: true });
-              fs.copyFileSync("default.json", "src-tauri/capabilities/default.json");
-            }
+            if (fs.existsSync("default.json") && fs.readFileSync("default.json", "utf8").includes("permissions")) { fs.mkdirSync("src-tauri/capabilities", { recursive: true }); fs.copyFileSync("default.json", "src-tauri/capabilities/default.json"); }
 
             for (const f of ["Cargo.toml", "tauri.conf.json", "build.rs"]) {
               if (fs.existsSync(f)) fs.renameSync(f, path.join("src-tauri", f));
@@ -160,7 +180,7 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Prepare Tauri, Custom Icon, Permissions & Force Landscape
+      - name: Prepare Tauri, Custom Icon & Force Landscape
         run: |
           if [ -f "src-tauri/Cargo.toml" ]; then
             sed -i 's/static_lib/staticlib/g' src-tauri/Cargo.toml
@@ -223,7 +243,7 @@ jobs:
 
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
-            grep -q 'RECORD_AUDIO' "$MANIFEST" || sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" \/>\n    <application/' "$MANIFEST"
+            grep -q 'RECORD_AUDIO' "$MANIFEST" || sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n<application/' "$MANIFEST"
             sed -i 's/android:screenOrientation="[^"]*"/android:screenOrientation="sensorLandscape"/g' "$MANIFEST"
             grep -q 'android:screenOrientation=' "$MANIFEST" || sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" /' "$MANIFEST"
           fi
@@ -231,21 +251,6 @@ jobs:
           MAIN_KT=$(find src-tauri/gen/android/app/src/main -name "MainActivity.kt" 2>/dev/null | head -n 1)
           if [ -n "$MAIN_KT" ] && [ -f "$MAIN_KT" ]; then
             grep -q 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE' "$MAIN_KT" || sed -i 's/super\.onCreate(savedInstanceState)/requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE\n    super.onCreate(savedInstanceState)/g' "$MAIN_KT"
-          fi
-
-          KEYSTORE_PATH="src-tauri/gen/android/app/carrasco-fixed.keystore"
-          if [ ! -f "$KEYSTORE_PATH" ]; then
-            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" \
-              -alias carrasco_key \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass carrasco123 -keypass carrasco123 \
-              -dname "CN=Carrasco Studio, OU=Audio, O=Carrasco, L=Cairo, S=Cairo, C=EG" >/dev/null 2>&1 || true
-          fi
-
-          GRADLE_GROOVY="src-tauri/gen/android/app/build.gradle"
-          if [ -f "$GRADLE_GROOVY" ]; then
-            grep -q 'carrasco-fixed.keystore' "$GRADLE_GROOVY" || sed -i 's/buildTypes {/signingConfigs {\n        carrascoDebug {\n            storeFile file("carrasco-fixed.keystore")\n            storePassword "carrasco123"\n            keyAlias "carrasco_key"\n            keyPassword "carrasco123"\n        }\n    }\n    buildTypes {/' "$GRADLE_GROOVY"
-            sed -i 's/debug {/debug {\n            signingConfig signingConfigs.carrascoDebug/' "$GRADLE_GROOVY"
           fi
 
       - name: Build Frontend & Android APK
@@ -258,6 +263,14 @@ jobs:
           mkdir -p apk-artifact
           find . -type f \( -name "*.apk" -o -name "*.aab" \) ! -path "./apk-artifact/*" -exec cp -v {} apk-artifact/ \;
           ls -lh apk-artifact/ || true
+
+      - name: Sign APK with fixed key
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          for apk in apk-artifact/*.apk; do
+            "$APKSIGNER" sign --ks "$RUNNER_TEMP/signing.keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v4-signing-enabled false "$apk"
+            "$APKSIGNER" verify --print-certs "$apk"
+          done
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
