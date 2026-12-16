@@ -78,7 +78,7 @@ jobs:
               }
             }
 
-            // 3. Build map of all files inside src/ by basename (without extension)
+            // 3. Build map of all files inside src/ by basename
             const srcFiles = fs.readdirSync("src");
             const byBase = new Map();
             for (const f of srcFiles) {
@@ -87,7 +87,7 @@ jobs:
               if (!byBase.has(base)) byBase.set(base, f);
             }
 
-            // 4. Rewrite relative imports in src/ to point directly to ./<filename>
+            // 4. Rewrite relative imports in src/
             for (const f of srcFiles) {
               if (!/\.(tsx|ts|jsx|js|css)$/i.test(f)) continue;
               const full = path.join("src", f);
@@ -112,7 +112,7 @@ jobs:
               fs.writeFileSync("index.html", html);
             }
 
-            // 6. Fix tauri.conf.json frontendDist & icon paths
+            // 6. Fix tauri.conf.json frontendDist
             const tauriConfPath = "src-tauri/tauri.conf.json";
             if (fs.existsSync(tauriConfPath)) {
               const conf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8"));
@@ -123,7 +123,6 @@ jobs:
               fs.writeFileSync(tauriConfPath, JSON.stringify(conf, null, 2) + "\n");
             }
           '
-          ls -la src/ src-tauri/
 
       - name: Align Tauri JS versions with Cargo.toml
         run: |
@@ -163,7 +162,7 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Prepare Tauri & Cargo crate types
+      - name: Prepare Tauri, Custom Icon & Force Landscape
         run: |
           if [ -f "src-tauri/Cargo.toml" ]; then
             sed -i 's/static_lib/staticlib/g' src-tauri/Cargo.toml
@@ -171,17 +170,59 @@ jobs:
               printf '\n[lib]\nname = "carrasco_studio_lib"\npath = "src/lib.rs"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n' >> src-tauri/Cargo.toml
             fi
           fi
+
+          # Locate uploaded custom icon (Meta_AI_*, app-icon.*, or fallback icons)
+          ICON_SRC=""
+          for candidate in "app-icon.png" "app-icon.webp" "app-icon.jpg" "Meta_AI_"*.webp "Meta_AI_"*.png "Meta_AI_"*.jpg "pwa-512x512.png" "icon.png" "128x128@2x.png"; do
+            for f in $candidate; do
+              if [ -f "$f" ]; then
+                ICON_SRC="$f"
+                break 2
+              fi
+            done
+          done
+
+          if [ -n "$ICON_SRC" ]; then
+            echo "Using custom app icon: $ICON_SRC"
+            convert "$ICON_SRC" -resize 32x32 src-tauri/icons/32x32.png || true
+            convert "$ICON_SRC" -resize 128x128 src-tauri/icons/128x128.png || true
+            convert "$ICON_SRC" -resize 256x256 src-tauri/icons/128x128@2x.png || true
+            convert "$ICON_SRC" -resize 512x512 src-tauri/icons/icon.png || true
+          fi
+
           if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
             bunx @tauri-apps/cli android init || true
           fi
 
+          # Apply custom icon across all Android mipmap folders
+          if [ -n "$ICON_SRC" ] && [ -d "src-tauri/gen/android/app/src/main/res" ]; then
+            for dir in src-tauri/gen/android/app/src/main/res/mipmap-*; do
+              [ -d "$dir" ] || continue
+              for target in "$dir"/ic_launcher*.png; do
+                [ -f "$target" ] && convert "$ICON_SRC" -resize 192x192 "$target" || true
+              done
+            done
+          fi
+
+          # Force Landscape orientation on Android startup
+          MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            node -e '
+              const fs = require("fs");
+              let xml = fs.readFileSync("'"$MANIFEST"'", "utf8");
+              if (xml.includes("android:screenOrientation=")) {
+                xml = xml.replace(/android:screenOrientation="[^"]*"/g, "android:screenOrientation=\"sensorLandscape\"");
+              } else {
+                xml = xml.replace(/<activity\b/, "<activity android:screenOrientation=\"sensorLandscape\"");
+              }
+              fs.writeFileSync("'"$MANIFEST"'", xml);
+              console.log("Updated AndroidManifest.xml to sensorLandscape");
+            '
+          fi
+
       - name: Build Frontend & Android APK
         run: |
-          if [ -f "index.html" ]; then
-            sed -i 's/<head>/<head><script>window.addEventListener("error",e=>document.body.innerHTML+="<pre style=color:#ff6b6b;padding:12px;white-space:pre-wrap>"+(e.message||e.filename)+"<\/pre>");window.addEventListener("unhandledrejection",e=>document.body.innerHTML+="<pre style=color:#ffd166;padding:12px;white-space:pre-wrap>"+e.reason+"<\/pre>");<\/script>/' index.html
-          fi
           bun run build
-          ls -la dist/
           bunx @tauri-apps/cli android build --apk --debug
 
       - name: Collect APK / AAB outputs
