@@ -629,25 +629,70 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     }
   };
 
-  const handleTriggerImport = async () => {
-    if (!onImportAudioFile) return;
-    if (isDesktopApp()) {
-      const picked = await openDesktopFiles({
-        title: 'Import Audio Clip (WAV, MP3, OGG, M4A, FLAC)',
-        filterName: 'Audio Files',
-        extensions: ['wav', 'mp3', 'ogg', 'm4a', 'flac'],
-      });
-      if (picked[0]) {
+  const triggerFallbackFileInput = () => {
+    if (importInputRef.current) {
+      importInputRef.current.value = '';
+      importInputRef.current.click();
+      return;
+    }
+
+    const tempInput = document.createElement('input');
+    tempInput.type = 'file';
+    tempInput.accept =
+      SUPPORTED_AUDIO_ACCEPT || 'audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac,.webm';
+    tempInput.style.position = 'fixed';
+    tempInput.style.left = '-9999px';
+    tempInput.onchange = async (event) => {
+      const target = event.target as HTMLInputElement;
+      const f = target.files?.[0];
+      if (f) {
         const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-        const beat = project.snapToGrid ? quantizeBeat(liveBeat, project.quantize) : liveBeat;
-        await handleImportSingleAudio(picked[0], {
+        const beat = project.snapToGrid
+          ? quantizeBeat(liveBeat, project.quantize)
+          : liveBeat;
+        await handleImportSingleAudio(f, {
           targetTrackId: project.selectedTrackId || undefined,
           startBeat: Math.max(0, beat),
         });
       }
-      return;
+      tempInput.remove();
+    };
+    document.body.appendChild(tempInput);
+    tempInput.click();
+  };
+
+  const handleTriggerImport = async () => {
+    if (!onImportAudioFile) return;
+
+    if (isDesktopApp()) {
+      try {
+        const desktopFiles = await openDesktopFiles({
+          title: 'Import Audio File',
+          multiple: false,
+          filters: [
+            {
+              name: 'Audio Files',
+              extensions: ['wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'webm'],
+            },
+          ],
+        });
+        if (desktopFiles && desktopFiles.length > 0) {
+          const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
+          const beat = project.snapToGrid
+            ? quantizeBeat(liveBeat, project.quantize)
+            : liveBeat;
+          await handleImportSingleAudio(desktopFiles[0], {
+            targetTrackId: project.selectedTrackId || undefined,
+            startBeat: Math.max(0, beat),
+          });
+          return;
+        }
+      } catch {
+        // Fallback to standard file picker if desktop dialog fails or is dismissed
+      }
     }
-    importInputRef.current?.click();
+
+    triggerFallbackFileInput();
   };
 
   const hasDraggedFiles = (e: React.DragEvent) =>
@@ -854,13 +899,22 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         ref={importInputRef}
         type="file"
         data-testid="playlist-import-input"
-        accept={SUPPORTED_AUDIO_ACCEPT}
-        className="hidden"
+        accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac,.webm"
+        style={{
+          position: 'fixed',
+          width: '1px',
+          height: '1px',
+          opacity: 0,
+          pointerEvents: 'none',
+          left: '-9999px',
+        }}
         onChange={async (e) => {
           const f = e.target.files?.[0];
           if (f) {
             const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-            const beat = project.snapToGrid ? quantizeBeat(liveBeat, project.quantize) : liveBeat;
+            const beat = project.snapToGrid
+              ? quantizeBeat(liveBeat, project.quantize)
+              : liveBeat;
             await handleImportSingleAudio(f, {
               targetTrackId: project.selectedTrackId || undefined,
               startBeat: Math.max(0, beat),
