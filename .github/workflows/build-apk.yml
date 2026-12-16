@@ -233,7 +233,6 @@ jobs:
             grep -q 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE' "$MAIN_KT" || sed -i 's/super\.onCreate(savedInstanceState)/requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE\n    super.onCreate(savedInstanceState)/g' "$MAIN_KT"
           fi
 
-          # Setup a deterministic debug keystore so repeated installs/updates do not conflict
           KEYSTORE_PATH="src-tauri/gen/android/app/carrasco-fixed.keystore"
           if [ ! -f "$KEYSTORE_PATH" ]; then
             keytool -genkeypair -v -keystore "$KEYSTORE_PATH" \
@@ -243,55 +242,23 @@ jobs:
               -dname "CN=Carrasco Studio, OU=Audio, O=Carrasco, L=Cairo, S=Cairo, C=EG" >/dev/null 2>&1 || true
           fi
 
-          for GRADLE_FILE in src-tauri/gen/android/app/build.gradle src-tauri/gen/android/app/build.gradle.kts; do
-            if [ -f "$GRADLE_FILE" ]; then
-              if [[ "$GRADLE_FILE" == *.kts ]]; then
-                grep -q 'carrasco-fixed.keystore' "$GRADLE_FILE" || python3 -c '
-p = "'"$GRADLE_FILE"'"
-s = open(p).read()
-cfg = """
-android {
-    signingConfigs {
-        create("carrascoDebug") {
-            storeFile = file("carrasco-fixed.keystore")
-            storePassword = "carrasco123"
-            keyAlias = "carrasco_key"
-            keyPassword = "carrasco123"
-        }
-    }
-}
-"""
-open(p, "w").write(s + "\n" + cfg)
-' 2>/dev/null || true
-              else
-                grep -q 'carrasco-fixed.keystore' "$GRADLE_FILE" || python3 -c '
-p = "'"$GRADLE_FILE"'"
-s = open(p).read()
-if "signingConfigs" not in s and "buildTypes" in s:
-    s = s.replace("buildTypes {", """signingConfigs {
-        carrascoDebug {
-            storeFile file("carrasco-fixed.keystore")
-            storePassword "carrasco123"
-            keyAlias "carrasco_key"
-            keyPassword "carrasco123"
-        }
-    }
-    buildTypes {""", 1)
-s = s.replace("debug {", "debug {\n            signingConfig signingConfigs.carrascoDebug")
-open(p, "w").write(s)
-' 2>/dev/null || true
-              fi
-            fi
-          done
+          GRADLE_GROOVY="src-tauri/gen/android/app/build.gradle"
+          if [ -f "$GRADLE_GROOVY" ]; then
+            grep -q 'carrasco-fixed.keystore' "$GRADLE_GROOVY" || sed -i 's/buildTypes {/signingConfigs {\n        carrascoDebug {\n            storeFile file("carrasco-fixed.keystore")\n            storePassword "carrasco123"\n            keyAlias "carrasco_key"\n            keyPassword "carrasco123"\n        }\n    }\n    buildTypes {/' "$GRADLE_GROOVY"
+            sed -i 's/debug {/debug {\n            signingConfig signingConfigs.carrascoDebug/' "$GRADLE_GROOVY"
+          fi
+
       - name: Build Frontend & Android APK
         run: |
           bun run build
           bunx @tauri-apps/cli android build --apk --debug
+
       - name: Collect APK / AAB outputs
         run: |
           mkdir -p apk-artifact
           find . -type f \( -name "*.apk" -o -name "*.aab" \) ! -path "./apk-artifact/*" -exec cp -v {} apk-artifact/ \;
           ls -lh apk-artifact/ || true
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
