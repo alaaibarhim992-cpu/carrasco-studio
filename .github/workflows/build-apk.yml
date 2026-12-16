@@ -54,6 +54,11 @@ jobs:
             bunx @tauri-apps/cli init --ci --app-name "Carrasco Studio" --window-title "CARRASCO STUDIO" --frontend-dist "../dist" --dev-url "http://localhost:1420" || true
           fi
           for dir in "." "src-tauri"; do
+            mkdir -p "$dir/icons"
+            cp *.png "$dir/icons/" 2>/dev/null || true
+            if [ ! -f "$dir/icons/32x32.png" ]; then
+              python3 -c 'import struct,zlib; w,h=32,32; raw=b"".join(b"\x00"+b"\x20\x80\xff\xff"*w for _ in range(h)); png=b"\x89PNG\r\n\x1a\n"+struct.pack("!I4s",13,b"IHDR")+struct.pack("!IIBBBBB",w,h,8,6,0,0,0); png+=struct.pack("!I4sI",len(raw),b"IDAT"+zlib.compress(raw),zlib.crc32(b"IDAT"+zlib.compress(raw))&0xffffffff)+struct.pack("!I4sI",0,b"IEND",zlib.crc32(b"IEND")&0xffffffff); open("'"$dir"'/icons/32x32.png","wb").write(png)'
+            fi
             if [ -f "$dir/Cargo.toml" ]; then
               sed -i 's/static_lib/staticlib/g' "$dir/Cargo.toml"
               mkdir -p "$dir/src"
