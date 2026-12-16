@@ -219,35 +219,13 @@ jobs:
 
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
-            python3 - <<PYEOF
-import re
-path = "$MANIFEST"
-with open(path, "r", encoding="utf-8") as f:
-    xml = f.read()
-if "android:screenOrientation=" in xml:
-    xml = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="sensorLandscape"', xml)
-else:
-    xml = re.sub(r'(<activity\b)', r'\1\n            android:screenOrientation="sensorLandscape"', xml)
-with open(path, "w", encoding="utf-8") as f:
-    f.write(xml)
-print("AndroidManifest updated to sensorLandscape")
-PYEOF
+            sed -i 's/android:screenOrientation="[^"]*"/android:screenOrientation="sensorLandscape"/g' "$MANIFEST"
+            grep -q 'android:screenOrientation=' "$MANIFEST" || sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" /' "$MANIFEST"
           fi
 
           MAIN_KT=$(find src-tauri/gen/android/app/src/main -name "MainActivity.kt" 2>/dev/null | head -n 1)
           if [ -n "$MAIN_KT" ] && [ -f "$MAIN_KT" ]; then
-            python3 - <<PYEOF
-path = "$MAIN_KT"
-with open(path, "r", encoding="utf-8") as f:
-    src = f.read()
-if "SCREEN_ORIENTATION_SENSOR_LANDSCAPE" not in src:
-    if "import android.content.pm.ActivityInfo" not in src:
-        src = "import android.content.pm.ActivityInfo\n" + src
-    src = src.replace("super.onCreate(savedInstanceState)", "requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE\n    super.onCreate(savedInstanceState)")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(src)
-print("MainActivity.kt updated to force sensorLandscape")
-PYEOF
+            grep -q 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE' "$MAIN_KT" || sed -i 's/super\.onCreate(savedInstanceState)/requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE\n    super.onCreate(savedInstanceState)/g' "$MAIN_KT"
           fi
 
       - name: Build Frontend & Android APK
