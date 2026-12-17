@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { EffectCard } from './EffectCard';
+import { invoke } from '@tauri-apps/api/core';
 import { AIMasteringPanel } from './AIMixMasterPanels';
 import { AIMasterReport } from '../core/ai/types';
 import { MeterSnapshot } from '../core/audioEngine';
@@ -63,6 +64,71 @@ interface EffectsHubViewProps {
   onNotifyWithUndo?: (message: string) => void;
   onOpenPlugin: (target: 'track' | 'master', trackId: string | null, fxId: string) => void;
 }
+
+const IS_WINDOWS_APP =
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && navigator.userAgent.includes('Windows');
+
+/** Stage 1 of VST3 support: show what is installed on this PC. */
+const InstalledVst3List: React.FC<{ isArabic: boolean; query: string }> = ({ isArabic, query }) => {
+  const [paths, setPaths] = useState<string[] | null>(null);
+  const [error, setError] = useState('');
+
+  const scan = () => {
+    setPaths(null);
+    setError('');
+    invoke<string[]>('list_vst3_plugins')
+      .then(setPaths)
+      .catch((e) => {
+        setPaths([]);
+        setError(String(e));
+      });
+  };
+  useEffect(scan, []);
+
+  const plugins = (paths ?? [])
+    .map((path) => ({ path, name: (path.split(/[\\/]/).pop() ?? path).replace(/\.vst3$/i, '') }))
+    .filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  let message = isArabic
+    ? 'المرحلة الأولى: عرض فقط. تشغيلها على التراكات في المرحلة الجاية.'
+    : 'Stage 1: listing only. Running them on tracks comes next.';
+  if (paths === null) message = isArabic ? 'جاري البحث...' : 'Scanning...';
+  else if (error) message = error;
+  else if (paths.length === 0) {
+    message = isArabic
+      ? 'مفيش فلاتر VST3 متثبتة. ثبّت فلتر ودوس تحديث.'
+      : 'No VST3 plugins found. Install one, then press Rescan.';
+  }
+
+  return (
+    <section data-testid="vst3-installed" className="flex flex-col gap-2 p-3 rounded-lg bg-[var(--studio-elevated)] border border-[var(--studio-border)]">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-bold text-[var(--studio-text-strong)]">
+          {isArabic ? 'فلاتر VST3 على الجهاز' : 'VST3 plugins on this computer'}
+          {paths && ` (${paths.length})`}
+        </h3>
+        <button
+          type="button"
+          onClick={scan}
+          className="min-h-[32px] px-3 rounded-lg border border-[var(--studio-border)] text-xs text-[var(--studio-text-strong)] focus:outline-none focus:border-[var(--studio-teal)]"
+        >
+          {isArabic ? 'تحديث' : 'Rescan'}
+        </button>
+      </div>
+      <p className="text-[11px] text-[var(--studio-text-muted)]">{message}</p>
+      {plugins.length > 0 && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2 max-h-52 overflow-y-auto">
+          {plugins.map((p) => (
+            <li key={p.path} title={p.path} className="truncate px-2 py-1.5 rounded border border-[var(--studio-border)] text-xs text-[var(--studio-text-strong)]">
+              {p.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
 
 export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
   project: rawProject,
@@ -448,6 +514,8 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
           className="min-h-[36px] w-full sm:w-56 px-3 rounded-lg bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-xs text-[var(--studio-text-strong)] placeholder:text-[var(--studio-text-muted)] focus:outline-none focus:border-[var(--studio-teal)]"
         />
       </div>
+
+      {IS_WINDOWS_APP && <InstalledVst3List isArabic={lang === 'ar'} query={fxSearch} />}
 
       {/* Plugin Cards Grid (responsive 150px+ DSP visual cards) */}
       <div
