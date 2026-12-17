@@ -260,6 +260,70 @@ jobs:
             grep -q 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE' "$MAIN_KT" || sed -i 's/super\.onCreate(savedInstanceState)/requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE\n    super.onCreate(savedInstanceState)/g' "$MAIN_KT"
           fi
 
+      - name: Add restart diagnostics
+        run: |
+          MAIN_KT=$(find src-tauri/gen/android/app/src/main -name "MainActivity.kt" | head -n 1)
+          if [ -z "$MAIN_KT" ]; then
+            echo "::error::MainActivity.kt not found"
+            exit 1
+          fi
+          PKG=$(grep -m1 '^package ' "$MAIN_KT")
+          if ! grep -q 'super\.onCreate(savedInstanceState)' "$MAIN_KT"; then
+            printf '%s\n\nimport android.os.Bundle\n\nclass MainActivity : TauriActivity() {\n  override fun onCreate(savedInstanceState: Bundle?) {\n    super.onCreate(savedInstanceState)\n  }\n}\n' "$PKG" > "$MAIN_KT"
+          fi
+          sed -i 's/super\.onCreate(savedInstanceState)/super.onCreate(savedInstanceState)\n    showRestartReason(this, savedInstanceState)/' "$MAIN_KT"
+
+          OUT="$(dirname "$MAIN_KT")/RestartReason.kt"
+          printf '%s\n' "$PKG" > "$OUT"
+          cat >> "$OUT" <<'EOF'
+
+          import android.app.Activity
+          import android.app.ActivityManager
+          import android.app.AlertDialog
+          import android.content.Context
+          import android.os.Build
+          import android.os.Bundle
+
+          private var createdBefore = false
+
+          fun showRestartReason(activity: Activity, state: Bundle?) {
+            val sameProcess = createdBefore
+            createdBefore = true
+            val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memory = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memory)
+            var text = ""
+
+            if (sameProcess) {
+              text = "ACTIVITY_RECREATED"
+            } else if (Build.VERSION.SDK_INT >= 30) {
+              val last = am.getHistoricalProcessExitReasons(activity.packageName, 0, 1).firstOrNull()
+              if (last != null && System.currentTimeMillis() - last.timestamp < 5 * 60 * 1000) {
+                val names = listOf(
+                  "UNKNOWN", "EXIT_SELF", "SIGNALED", "LOW_MEMORY", "CRASH", "CRASH_NATIVE", "ANR",
+                  "INIT_FAILURE", "PERMISSION_CHANGE", "EXCESSIVE_RESOURCES", "USER_REQUESTED",
+                  "USER_STOPPED", "DEPENDENCY_DIED", "OTHER", "FREEZER", "PACKAGE_STATE", "PACKAGE_UPDATED"
+                )
+                val name = names.getOrElse(last.reason) { "CODE_" + last.reason }
+                text = "$name\nstatus=${last.status}\n${last.description ?: ""}\napp memory=${last.pss / 1024} MB"
+              }
+            } else if (state != null) {
+              text = "KILLED_BY_SYSTEM"
+            }
+
+            if (text.isEmpty()) return
+            text += "\nrestored=${state != null}"
+            text += "\nfree RAM=${memory.availMem / 1048576} / ${memory.totalMem / 1048576} MB"
+            text += "\nAndroid ${Build.VERSION.RELEASE} - ${Build.MANUFACTURER} ${Build.MODEL}"
+            AlertDialog.Builder(activity)
+              .setTitle("سبب إعادة التشغيل")
+              .setMessage(text)
+              .setPositiveButton("OK", null)
+              .show()
+          }
+          EOF
+          cat "$MAIN_KT"
+
       - name: Build Frontend & Android APK
         run: |
           bun run build
