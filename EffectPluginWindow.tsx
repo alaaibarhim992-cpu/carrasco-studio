@@ -59,6 +59,8 @@ interface EffectPluginWindowProps {
   onChangeTargetVolume: (vol: number) => void;
   onClose: () => void;
   onSavePreset?: (fx: EffectInstance, customName?: string) => void;
+  /** Render only the editor body, for the thumbnail on effect cards. */
+  previewOnly?: boolean;
 }
 
 function getPaletteBandColors(palette: ReturnType<typeof readStudioCanvasPalette>): string[] {
@@ -448,7 +450,8 @@ const InlineBandValue: React.FC<InlineBandValueProps> = ({
   );
 };
 
-export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(({
+export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo((props) => {
+  const {
   effect,
   effectsChain,
   targetName,
@@ -466,8 +469,8 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
   onChangeTargetVolume,
   onClose,
   onSavePreset,
-}) => {
-  const liveMeters = useLiveMeters('full', Boolean(isPlaying), false, 240, metersProp === undefined);
+  } = props;
+  const liveMeters = useLiveMeters('full', Boolean(isPlaying), false, 240, metersProp === undefined && !props.previewOnly);
   const meters = metersProp ?? liveMeters;
   const meta = EFFECT_CATALOG.find((c) => c.type === effect.type);
   const viewport = useViewportOrientation();
@@ -2030,6 +2033,8 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
       </div>
     );
   };
+
+  if (props.previewOnly) return <>{renderSpecializedBody()}</>;
 
   return (
     <div

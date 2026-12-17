@@ -1,10 +1,11 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { EffectPluginWindow } from './EffectPluginWindow';
 import {
   buildEffectGraphic,
   getEffectCategoryTheme,
   serializeEffectGraphicParams,
 } from '../core/effectGraphics';
-import { EFFECT_CATEGORIES } from '../core/presets';
+import { createEffectInstance, EFFECT_CATEGORIES } from '../core/presets';
 import { EffectCatalogEntry, EffectType, Language } from '../core/types';
 
 interface EffectMiniGraphicProps {
@@ -129,6 +130,72 @@ export const EffectMiniGraphic: React.FC<EffectMiniGraphicProps> = React.memo(
     serializeEffectGraphicParams(prev.params) === serializeEffectGraphicParams(next.params)
 );
 
+const PREVIEW_W = 720;
+const PREVIEW_H = 360;
+const noop = () => {};
+
+/** The plugin's real editor body with default settings, scaled down. */
+const EffectLivePreview: React.FC<{ type: EffectType; lang: Language }> = React.memo(({ type, lang }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const effect = useMemo(() => createEffectInstance(type, 'preview'), [type]);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.setAttribute('inert', '');
+    const measure = () => setScale(box.clientWidth / PREVIEW_W);
+    measure();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(box);
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return () => ro?.disconnect();
+    }
+    // Only draw cards that are on screen, so the grid stays light on phones.
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: '200px' });
+    io.observe(box);
+    return () => {
+      ro?.disconnect();
+      io.disconnect();
+    };
+  }, []);
+
+  return (
+    <div
+      ref={boxRef}
+      dir="ltr"
+      aria-hidden="true"
+      data-testid={`effect-graphic-${type}`}
+      className="relative w-full aspect-[2/1] overflow-hidden rounded-lg border border-[var(--studio-border)] bg-[var(--studio-canvas-bg)] pointer-events-none select-none"
+    >
+      {visible && scale > 0 && (
+        <div
+          className="absolute top-0 left-0 flex flex-col gap-2 p-2 origin-top-left"
+          style={{ width: PREVIEW_W, height: PREVIEW_H, transform: `scale(${scale})` }}
+        >
+          <EffectPluginWindow
+            previewOnly
+            effect={effect}
+            effectsChain={[effect]}
+            targetName=""
+            targetVolume={1}
+            bpm={120}
+            lang={lang}
+            userPresets={[]}
+            onChange={noop}
+            onSelectPlugin={noop}
+            onUpdateChain={noop}
+            onChangeTargetVolume={noop}
+            onClose={noop}
+          />
+        </div>
+      )}
+    </div>
+  );
+});
+
 interface EffectCardProps {
   spec: EffectCatalogEntry;
   lang: Language;
@@ -205,12 +272,7 @@ export const EffectCard: React.FC<EffectCardProps> = React.memo(
 
         {/* Real DSP Graphic Canvas */}
         <div className="pt-0.5 w-full">
-          <EffectMiniGraphic
-            type={spec.type}
-            category={spec.category}
-            variant="card"
-            className={size === 'compact' ? '!h-[46px]' : '!h-[58px]'}
-          />
+          <EffectLivePreview type={spec.type} lang={lang} />
         </div>
 
         {/* Title (up to 2 lines cleanly wrapped, never truncated) & Category Metadata */}
