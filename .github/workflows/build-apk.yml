@@ -93,6 +93,8 @@ jobs:
             const keepInRoot = new Set(["vite.config.ts", "vite.config.js", "eslint.config.js", "tsconfig.json", "package.json", "bun.lock"]);
             for (const f of fs.readdirSync(".")) {
               if (!fs.statSync(f).isFile() || keepInRoot.has(f)) continue;
+              // FIX: never move tool config files (postcss/tailwind/vitest/...) into src
+              if (/\.config\.(tsx?|jsx?)$/i.test(f)) continue;
               if (/\.(tsx|ts|jsx|js|css)$/i.test(f) && !/^(workbox-|sw\.js|registerSW\.js)/i.test(f)) {
                 fs.renameSync(f, path.join("src", f));
               } else if (f === "default.json" || f === "metadata.json") {
@@ -103,6 +105,9 @@ jobs:
             const srcFiles = fs.readdirSync("src");
             const byBase = new Map();
             for (const f of srcFiles) {
+              // FIX: only code files take part in import resolution, so that
+              // "./App" never resolves to App.css when App.tsx exists too
+              if (!/\.(tsx|ts|jsx|js)$/i.test(f)) continue;
               const ext = path.extname(f);
               const base = f.slice(0, -ext.length);
               if (!byBase.has(base)) byBase.set(base, f);
@@ -164,7 +169,7 @@ jobs:
                   const re = new RegExp(cfg.crate + "\\s*=\\s*\"([^\"]+)\"");
                   const m = cargo.match(re);
                   if (m) {
-                    const ver = m[1].replace(/^[\\^~>=<\\s]+/, "").split(",")[0].trim();
+                    const ver = m[1].replace(/^[\^~>=<\s]+/, "").split(",")[0].trim();
                     const parts = ver.split(".");
                     pkg[sec][npmPkg] = parts.length >= 2 ? "^" + parts[0] + "." + parts[1] + ".0" : "^" + ver;
                   } else {
@@ -176,6 +181,11 @@ jobs:
             '
             rm -f bun.lock bun.lockb package-lock.json yarn.lock pnpm-lock.yaml
           fi
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
       - name: Install dependencies
         run: bun install
@@ -221,7 +231,13 @@ jobs:
           fi
 
           if [ -d "src-tauri" ] && [ ! -d "src-tauri/gen/android" ]; then
-            bunx @tauri-apps/cli android init || true
+            bunx @tauri-apps/cli android init || echo "::warning::tauri android init returned an error"
+          fi
+
+          # FIX: fail here, with a clear message, instead of failing later in a confusing step
+          if [ ! -d "src-tauri/gen/android" ]; then
+            echo "::error::src-tauri/gen/android was not generated (android init failed)"
+            exit 1
           fi
 
           RES_DIR="src-tauri/gen/android/app/src/main/res"
@@ -264,6 +280,10 @@ jobs:
         run: |
           MAIN_KT=$(find src-tauri/gen/android/app/src/main -name "MainActivity.kt" | head -n 1)
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          if [ -z "$MAIN_KT" ]; then
+            echo "::error::MainActivity.kt not found"
+            exit 1
+          fi
           OUT="$(dirname "$MAIN_KT")/KeepAliveService.kt"
           grep -m1 '^package ' "$MAIN_KT" > "$OUT"
           cat >> "$OUT" <<'EOF'
@@ -346,25 +366,30 @@ jobs:
           bun run build
           bunx @tauri-apps/cli android build --apk --target aarch64 armv7
 
-      - name: Collect APK / AAB outputs
+      - name: Collect APK
         run: |
           mkdir -p apk-artifact
-          find . -type f \( -name "*.apk" -o -name "*.aab" \) ! -path "./apk-artifact/*" -exec cp -v {} apk-artifact/ \;
-          ls -lh apk-artifact/ || true
+          # FIX: take only the release APK from the Android build output,
+          # so stray/duplicate APKs can no longer break the rename below
+          APK=$(find src-tauri/gen/android -type f -name "*.apk" -path "*release*" | sort | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::No release APK found. APK files on disk:"
+            find . -type f -name "*.apk" -not -path "./node_modules/*" || true
+            exit 1
+          fi
+          cp -v "$APK" apk-artifact/carrasco-studio.apk
+          ls -lh apk-artifact/
 
       - name: Sign APK with fixed key
         run: |
-          mv apk-artifact/*.apk apk-artifact/carrasco-studio.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          for apk in apk-artifact/*.apk; do
-            "$APKSIGNER" sign --ks "$RUNNER_TEMP/signing.keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v4-signing-enabled false "$apk"
-            "$APKSIGNER" verify --print-certs "$apk"
-          done
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/signing.keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v4-signing-enabled false apk-artifact/carrasco-studio.apk
+          "$APKSIGNER" verify --print-certs apk-artifact/carrasco-studio.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: carrasco-studio-apk-${{ github.run_id }}-${{ github.run_attempt }}
           path: apk-artifact/*
-          if-no-files-found: warn
+          if-no-files-found: error
           overwrite: true
