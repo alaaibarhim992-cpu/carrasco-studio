@@ -143,6 +143,9 @@ jobs:
                 conf.build.frontendDist = "../dist";
                 if (conf.build.distDir) conf.build.distDir = "../dist";
               }
+              // Each CI build gets a higher versionCode so a new APK installs over the old one
+              conf.bundle = conf.bundle || {};
+              conf.bundle.android = Object.assign({}, conf.bundle.android, { versionCode: 1000000 + Number(process.env.GITHUB_RUN_NUMBER || 1) });
               fs.writeFileSync(tauriConfPath, JSON.stringify(conf, null, 2) + "\n");
             }
           '
@@ -362,7 +365,12 @@ jobs:
           cat "$MANIFEST"
 
       - name: Build Frontend & Android APK
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
+          if [ -z "$VITE_API_BASE_URL" ]; then
+            echo "::warning::VITE_API_BASE_URL is not set - real AI (Gemini) will not work inside the APK, only the offline generator"
+          fi
           bun run build
           bunx @tauri-apps/cli android build --apk --target aarch64 armv7
 
@@ -393,3 +401,12 @@ jobs:
           path: apk-artifact/*
           if-no-files-found: error
           overwrite: true
+
+      - name: Publish latest APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Carrasco Studio - latest APK
+          body: Latest successful build. Download carrasco-studio.apk below.
+          files: apk-artifact/carrasco-studio.apk
+          make_latest: true
