@@ -58,6 +58,20 @@ jobs:
             git push
           fi
 
+      - name: Apply update bundle (only if carrasco-update.zip exists)
+        run: |
+          BUNDLE="carrasco-update.zip"
+          if [ -f "$BUNDLE" ]; then
+            echo "Found $BUNDLE - unpacking into the repository root"
+            unzip -o "$BUNDLE" -d .
+            rm -f "$BUNDLE"
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add -A
+            git commit -m "Apply update bundle" || echo "Nothing to commit"
+            git push || echo "::warning::Could not push the unpacked files. The build continues with them; the zip will be applied again next run."
+          fi
+
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
