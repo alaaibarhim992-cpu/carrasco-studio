@@ -174,7 +174,8 @@ export type EffectType =
   | 'pitch-shifter'
   | 'formant-shifter'
   | 'doubler'
-  | 'vocal-enhancer';
+  | 'vocal-enhancer'
+  | 'autotune';
 
 export type EffectCategory =
   | 'eq'

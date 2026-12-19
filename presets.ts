@@ -349,6 +349,21 @@ export const EFFECT_CATALOG: EffectCatalogEntry[] = [
     ],
   },
   {
+    type: 'autotune',
+    name: 'Carrasco Auto-Tune Pro',
+    nameAr: 'أوتوتيون كاراسكو برو',
+    category: 'vocal',
+    params: [
+      { key: 'key', label: 'Key', min: 0, max: 11, step: 1, defaultValue: 0 },
+      { key: 'scale', label: 'Scale', min: 0, max: 10, step: 1, defaultValue: 0 },
+      { key: 'retune', label: 'Retune', min: 0, max: 400, step: 1, defaultValue: 25, unit: 'ms' },
+      { key: 'humanize', label: 'Humanize', min: 0, max: 100, step: 1, defaultValue: 20, unit: '%' },
+      { key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, defaultValue: 100, unit: '%' },
+      { key: 'transpose', label: 'Transpose', min: -12, max: 12, step: 1, defaultValue: 0, unit: 'st' },
+      { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, defaultValue: 100, unit: '%' },
+    ],
+  },
+  {
     type: 'pitch-shifter',
     name: 'Granular Pitch Shifter',
     nameAr: 'مغيّر الطبقة الصوتية',
@@ -457,6 +472,34 @@ export const EFFECT_PLUGIN_PRESETS: EffectFactoryPreset[] = [
     nameAr: 'أوتو بيتش تراب عصري',
     effectType: 'auto-pitch',
     params: { amount: 92, bright: 4 },
+  },
+  {
+    id: 'autotune-natural',
+    name: 'Natural Vocal Tune',
+    nameAr: 'تصحيح طبيعي للصوت',
+    effectType: 'autotune',
+    params: { key: 0, scale: 0, retune: 40, humanize: 35, amount: 85, transpose: 0, mix: 100 },
+  },
+  {
+    id: 'autotune-hard',
+    name: 'Hard Tune (Robot)',
+    nameAr: 'هارد تيون (روبوت)',
+    effectType: 'autotune',
+    params: { key: 0, scale: 0, retune: 0, humanize: 0, amount: 100, transpose: 0, mix: 100 },
+  },
+  {
+    id: 'autotune-cairo-hijaz',
+    name: 'Cairo Trap · Hijaz in D',
+    nameAr: 'تراب القاهرة · حجاز على دو',
+    effectType: 'autotune',
+    params: { key: 2, scale: 7, retune: 12, humanize: 10, amount: 100, transpose: 0, mix: 100 },
+  },
+  {
+    id: 'autotune-bayati',
+    name: 'Bayati Maqam · D',
+    nameAr: 'مقام بياتي · ري',
+    effectType: 'autotune',
+    params: { key: 2, scale: 9, retune: 45, humanize: 30, amount: 90, transpose: 0, mix: 100 },
   },
 ];
 

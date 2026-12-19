@@ -182,16 +182,16 @@ test('toggleBypassAllEffects remembers prior disabled inserts across toggle cycl
   );
 });
 
-test('filterCatalogEffects covers all 26 effects and 6 categories', () => {
-  assert.equal(EFFECT_CATALOG.length, 26);
+test('filterCatalogEffects covers all 27 effects and 6 categories', () => {
+  assert.equal(EFFECT_CATALOG.length, 27);
   assert.equal(EFFECT_CATEGORIES.length, 6);
-  assert.equal(filterCatalogEffects(EFFECT_CATALOG, '', 'all').length, 26);
+  assert.equal(filterCatalogEffects(EFFECT_CATALOG, '', 'all').length, 27);
 
   const categoryTotal = EFFECT_CATEGORIES.reduce(
     (sum, cat) => sum + filterCatalogEffects(EFFECT_CATALOG, '', cat.id).length,
     0
   );
-  assert.equal(categoryTotal, 26);
+  assert.equal(categoryTotal, 27);
 
   const arabicMatch = filterCatalogEffects(EFFECT_CATALOG, 'ديلي', 'all');
   assert.equal(arabicMatch.length > 0, true);

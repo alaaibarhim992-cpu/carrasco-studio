@@ -9,6 +9,7 @@ export const OFFLINE_JS_PROCESSOR_TYPES = new Set<string>([
   'pitch-shifter',
   'auto-pitch',
   'pitch-correction',
+  'autotune',
 ]);
 
 export interface SchedulerWindowSlice {

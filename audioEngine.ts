@@ -22,6 +22,7 @@ import {
   processTransientStereo,
   sampleAutomationValue,
 } from './dsp';
+import { clearAutoTuneTelemetry, createAutoTuneState, processAutoTuneStereo, readAutoTuneParams } from './autotuneDsp';
 import { computeAudioNodePoolDiff, getEffectPoolKey } from './effectChainLogic';
 import {
   isWorkletRegistered,
@@ -307,6 +308,7 @@ const PROCESSOR_EFFECT_TYPES = new Set([
   'pitch-shifter',
   'auto-pitch',
   'pitch-correction',
+  'autotune',
 ]);
 
 function computeEffectiveDelaySec(params: Record<string, number>, bpm: number, fallbackMs: number): number {
@@ -1351,6 +1353,38 @@ export function buildEffectChain(
         break;
       }
 
+      case 'autotune': {
+        if (isRealtime) {
+          const proc = (ctx as AudioContext).createScriptProcessor(1024, 2, 2);
+          let liveParams = readAutoTuneParams(p);
+          const atState = createAutoTuneState(ctx.sampleRate);
+          const atId = fx.id;
+          proc.onaudioprocess = (ev) => {
+            const inL = ev.inputBuffer.getChannelData(0);
+            const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
+            const outL = ev.outputBuffer.getChannelData(0);
+            const outR = ev.outputBuffer.getChannelData(1);
+            processAutoTuneStereo(inL, inR, outL, outR, liveParams, atState, atId);
+          };
+          current.connect(proc);
+          current = proc;
+          cleanups.push(() => {
+            try {
+              proc.onaudioprocess = null;
+              proc.disconnect();
+            } catch {
+              /* already disconnected */
+            }
+            clearAutoTuneTelemetry(atId);
+          });
+          updaters.set(fx.id, (nextFx) => {
+            liveParams = readAutoTuneParams(nextFx.params);
+            return true;
+          });
+        }
+        break;
+      }
+
       case 'vocal-enhancer': {
         const warmth = ctx.createBiquadFilter();
         warmth.type = 'lowshelf';
@@ -1699,6 +1733,21 @@ export async function processTrackBufferThroughEffectsOffline(
           const detected = detectPitchHz(sliceL, sampleRate);
           const ratio = detected ? nearestChromaticTargetRatio(detected, tightness, humanize) : 1;
           processGranularPitchShiftStereo(sliceL, sliceR, outSliceL, outSliceR, ratio, 1, st);
+        }
+      } else if (fx.type === 'autotune') {
+        const atParams = readAutoTuneParams(p);
+        const atState = createAutoTuneState(sampleRate);
+        const atBlock = 1024;
+        for (let pos = 0; pos < curL.length; pos += atBlock) {
+          const end = Math.min(curL.length, pos + atBlock);
+          processAutoTuneStereo(
+            curL.subarray(pos, end),
+            curR.subarray(pos, end),
+            outL.subarray(pos, end),
+            outR.subarray(pos, end),
+            atParams,
+            atState
+          );
         }
       }
       curL = outL;

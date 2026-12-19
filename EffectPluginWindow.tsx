@@ -40,6 +40,8 @@ import { EffectInstance, Language, UserPresetRecord } from '../core/types';
 import { useViewportOrientation } from '../hooks/useViewportOrientation';
 import { normalizeNumericDigits } from '../core/numericInput';
 import { RotaryKnob } from './RotaryKnob';
+import { AutoTunePanel } from './AutoTunePanel';
+import { EffectLiveVisual, hasLiveVisual } from './EffectLiveVisual';
 
 interface EffectPluginWindowProps {
   effect: EffectInstance;
@@ -799,6 +801,19 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
 
   const renderSpecializedBody = () => {
     const p = effect.params;
+
+    if (effect.type === 'autotune') {
+      return (
+        <AutoTunePanel
+          effectId={effect.id}
+          params={p}
+          onChange={updateParams}
+          isPlaying={Boolean(isPlaying)}
+          compact={Boolean(props.previewOnly)}
+          lang={lang}
+        />
+      );
+    }
 
     if (effect.type === 'parametric-eq') {
       return (
@@ -1988,7 +2003,19 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
           )}
         </div>
 
-        <div className="flex-1 flex items-center justify-center">
+        {hasLiveVisual(effect.type) && (
+          <div className="flex-1 min-h-[84px]">
+            <EffectLiveVisual
+              type={effect.type}
+              params={p}
+              enabled={effect.enabled !== false}
+              animate={!props.previewOnly}
+              className="h-full"
+            />
+          </div>
+        )}
+
+        <div className={`${hasLiveVisual(effect.type) ? 'shrink-0' : 'flex-1'} flex items-center justify-center`}>
           <div className="w-full grid grid-cols-3 sm:grid-cols-5 place-items-center gap-2">
             {knobParams.map((pm) => (
               <RotaryKnob

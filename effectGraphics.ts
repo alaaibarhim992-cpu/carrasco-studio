@@ -660,6 +660,26 @@ export function buildEffectGraphic(
       break;
     }
 
+    case 'autotune': {
+      const retune = clamp(p.retune ?? 25, 0, 400);
+      const amount = clamp(p.amount ?? 100, 0, 100) / 100;
+      const snap = 1 + (retune / 400) * 10;
+      const stepLevels = [34, 17, 26, 12];
+      const segW = INNER_W / stepLevels.length;
+      const pts: Array<[number, number]> = [];
+      stepLevels.forEach((lvl, idx) => {
+        const wobble = (1 - amount) * (idx % 2 === 0 ? 5 : -5);
+        const y = clamp(lvl + wobble, PAD_Y + 2, H - PAD_Y - 2);
+        const x0 = PAD_X + idx * segW;
+        const x1 = PAD_X + (idx + 1) * segW;
+        pts.push([x0 + (idx === 0 ? 0 : snap), y]);
+        pts.push([x1, y]);
+      });
+      paths.push({ d: buildAreaUnderPath(pts, H - PAD_Y), fillArea: true, opacity: 0.18 * baseOpacity });
+      paths.push({ d: buildPolylinePath(pts), strokeWidth: 2.2, opacity: baseOpacity });
+      break;
+    }
+
     case 'pitch-shifter': {
       const semis = clamp(p.semitones ?? 0, -12, 12);
       const mix = clamp(p.mix ?? 100, 0, 100) / 100;
