@@ -897,7 +897,7 @@ export const SettingsView: React.FC<SettingsViewProps> = React.memo(({
               <p className="text-xs text-[var(--studio-text-muted)]">
                 {isAr
                   ? 'محطة عمل صوتية كاملة تعمل دون اتصال مع 66 آلة و26 معالج DSP'
-                  : 'Offline-ready multi-platform Web Audio DAW · 66 Instruments · 26 DSP Effects'}
+                  : 'Offline-ready multi-platform Web Audio DAW · 66 Instruments · 27 DSP Effects'}
               </p>
             </div>
           </div>

@@ -257,7 +257,7 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-[var(--studio-text-strong)] flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--studio-teal-text)] shrink-0" />
-            <span>{lang === 'ar' ? 'مكتبة ومعالجات المؤثرات الصوتية' : 'Studio Effects Rack (26 DSP Plugins)'}</span>
+            <span>{lang === 'ar' ? 'مكتبة ومعالجات المؤثرات الصوتية' : `Studio Effects Rack (${EFFECT_CATALOG.length} DSP Plugins)`}</span>
           </h2>
           <p className="text-xs text-[var(--studio-text-muted)] mt-0.5">
             {lang === 'ar'
@@ -484,7 +484,7 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
                 : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)]'
             }`}
           >
-            {lang === 'ar' ? 'الكل (26)' : 'All (26)'}
+            {lang === 'ar' ? `الكل (${EFFECT_CATALOG.length})` : `All (${EFFECT_CATALOG.length})`}
           </button>
           {EFFECT_CATEGORIES.map((cat) => (
             <button

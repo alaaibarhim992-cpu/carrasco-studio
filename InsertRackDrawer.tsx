@@ -733,7 +733,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--studio-text-strong)]">
             <Library className="w-3.5 h-3.5 text-[var(--studio-teal-text)]" />
-            <span>{lang === 'ar' ? 'مكتبة المؤثرات (26)' : 'Effects Library (26)'}</span>
+            <span>{lang === 'ar' ? `مكتبة المؤثرات (${EFFECT_CATALOG.length})` : `Effects Library (${EFFECT_CATALOG.length})`}</span>
           </div>
           {addedNotice && (
             <span
@@ -779,7 +779,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
                 : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
             }`}
           >
-            {lang === 'ar' ? 'الكل (26)' : 'All (26)'}
+            {lang === 'ar' ? `الكل (${EFFECT_CATALOG.length})` : `All (${EFFECT_CATALOG.length})`}
           </button>
           {EFFECT_CATEGORIES.map((cat) => (
             <button
@@ -979,7 +979,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
                 }`}
               >
                 <Library className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'المكتبة (26)' : 'Library (26)'}</span>
+                <span>{lang === 'ar' ? `المكتبة (${EFFECT_CATALOG.length})` : `Library (${EFFECT_CATALOG.length})`}</span>
               </button>
             </div>
 
