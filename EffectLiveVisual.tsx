@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { computeFormantShiftFreqs } from './dsp';
+import { computeFormantShiftFreqs, makeSaturationTransferCurve } from './dsp';
 import { getEffectCategoryTheme } from './effectGraphics';
 import { EFFECT_CATALOG } from './presets';
 import { EffectType } from './types';
@@ -26,6 +26,9 @@ export const LIVE_VISUAL_TYPES: EffectType[] = [
   'formant-shifter',
   'doubler',
   'vocal-enhancer',
+  'distortion',
+  'ping-pong-delay',
+  'stereo-imager',
 ];
 
 export function hasLiveVisual(type: EffectType): boolean {
@@ -913,6 +916,259 @@ function VocalEnhancerVisual({ p, acc, txt, dim }: VProps) {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Harmonic distortion: waveform + harmonic spectrum                   */
+/* ------------------------------------------------------------------ */
+const DIST_MODE_NAMES = ['TAPE', 'TUBE', 'SOFT CLIP', 'HARD FUZZ', 'BITCRUSH'];
+
+function DistortionVisual({ p, acc, txt, dim }: VProps) {
+  const mode = Math.round(clamp(p.distType ?? 2, 0, 4));
+  const drive = clamp(p.drive ?? 45, 0, 100);
+  const tone = clamp(p.tone ?? 5500, 1200, 18000);
+  const mix = clamp(p.mix ?? 60, 0, 100) / 100;
+  const outLin = dbToLin(clamp(p.outputGain ?? 0, -12, 12));
+  const curve = makeSaturationTransferCurve(mode, drive);
+  const shape = (x: number) => {
+    const pos = ((clamp(x, -1, 1) + 1) / 2) * (curve.length - 1);
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(curve.length - 1, i0 + 1);
+    const f = pos - i0;
+    return curve[i0] * (1 - f) + curve[i1] * f;
+  };
+  const amp = 0.85;
+  const N = 512;
+  const ys = new Array<number>(N);
+  for (let i = 0; i < N; i++) {
+    const x = amp * Math.sin((2 * Math.PI * i) / N);
+    ys[i] = x * (1 - mix) + shape(x) * mix;
+  }
+  const harmonics: number[] = [];
+  const KMAX = 12;
+  for (let k = 1; k <= KMAX; k++) {
+    let a = 0;
+    let b = 0;
+    for (let i = 0; i < N; i++) {
+      const ang = (2 * Math.PI * k * i) / N;
+      a += ys[i] * Math.cos(ang);
+      b += ys[i] * Math.sin(ang);
+    }
+    const mag = (2 / N) * Math.sqrt(a * a + b * b);
+    const att = 1 / Math.sqrt(1 + Math.pow((220 * k) / tone, 2));
+    harmonics.push(mag * att * outLin);
+  }
+  let hSq = 0;
+  for (let k = 1; k < KMAX; k++) hSq += harmonics[k] * harmonics[k];
+  const thd = (Math.sqrt(hSq) / Math.max(1e-6, harmonics[0])) * 100;
+
+  const dbOf = (m: number) => 20 * Math.log10(Math.max(1e-5, m));
+  const barTop = (db: number) => B - ((clamp(db, -60, 6) + 60) / 66) * (B - T);
+  const bx0 = 142;
+  const bw = (R - bx0) / KMAX;
+
+  const wmid = (T + B) / 2;
+  const whalf = (B - T) / 2 - 3;
+  const wx0 = L;
+  const wx1 = 108;
+  const inPts: Array<[number, number]> = [];
+  const outPts: Array<[number, number]> = [];
+  for (let i = 0; i <= 100; i++) {
+    const u = i / 100;
+    const x = amp * Math.sin(2 * Math.PI * 1.5 * u);
+    const y = x * (1 - mix) + shape(x) * mix;
+    const px = wx0 + u * (wx1 - wx0);
+    inPts.push([px, wmid - x * whalf]);
+    outPts.push([px, wmid - clamp(y * outLin, -1.1, 1.1) * whalf]);
+  }
+  return (
+    <g>
+      <Header title={`DISTORTION · ${DIST_MODE_NAMES[mode]}`} readout={`THD ${thd.toFixed(thd >= 100 ? 0 : 1)}%`} dim={dim} txt={txt} />
+      <line x1={wx0} x2={wx1} y1={wmid} y2={wmid} stroke={dim} strokeOpacity={0.25} strokeWidth={0.7} />
+      <path d={pathFrom(inPts)} fill="none" stroke={dim} strokeOpacity={0.55} strokeWidth={1.1} strokeDasharray="3 3" />
+      <path d={pathFrom(outPts)} fill="none" stroke={acc} strokeWidth={2.2} strokeLinejoin="round" />
+      <Lbl x={(wx0 + wx1) / 2} y={H - 4} fill={dim} anchor="middle" size={8}>
+        waveform
+      </Lbl>
+      <line x1={bx0 - 8} x2={bx0 - 8} y1={T} y2={B} stroke={dim} strokeOpacity={0.2} />
+      {[-20, -40].map((db) => (
+        <g key={db}>
+          <line x1={bx0} x2={R} y1={barTop(db)} y2={barTop(db)} stroke={dim} strokeOpacity={0.15} strokeWidth={0.7} />
+          <Lbl x={bx0 - 11} y={barTop(db) + 3} fill={dim} anchor="end" size={7}>
+            {db}
+          </Lbl>
+        </g>
+      ))}
+      {harmonics.map((m, i) => {
+        const k = i + 1;
+        const top = barTop(dbOf(m));
+        const color = k === 1 ? 'var(--studio-text)' : k % 2 === 0 ? 'var(--studio-teal-text)' : 'var(--studio-rec-text)';
+        return (
+          <g key={k}>
+            <rect x={bx0 + i * bw + 1.5} y={top} width={Math.max(2, bw - 3)} height={Math.max(0.5, B - top)} rx={1.2} fill={color} fillOpacity={k === 1 ? 0.95 : 0.85} />
+            <Lbl x={bx0 + i * bw + bw / 2} y={H - 4} fill={dim} anchor="middle" size={7}>
+              {k}
+            </Lbl>
+          </g>
+        );
+      })}
+      <Lbl x={R} y={T + 8} fill="var(--studio-teal-text)" anchor="end" size={7}>
+        even = warm
+      </Lbl>
+      <Lbl x={R} y={T + 17} fill="var(--studio-rec-text)" anchor="end" size={7}>
+        odd = edge
+      </Lbl>
+    </g>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Ping-pong delay: echoes bouncing between left and right             */
+/* ------------------------------------------------------------------ */
+function PingPongVisual({ p, acc, txt, dim, animate }: VProps) {
+  const ms = clamp(p.effectiveMs ?? p.timeMs ?? 280, 30, 1200);
+  const fb = clamp(p.feedback ?? 42, 0, 88) / 100;
+  const lp = clamp(p.filterHz ?? 4400, 500, 14000);
+  const mix = clamp(p.mix ?? 30, 0, 100) / 100;
+  const laneL = T + 10;
+  const laneR = B - 8;
+  const laneC = (laneL + laneR) / 2;
+  const taps = 7;
+  const x0 = L + 30;
+  const dx = (R - 14 - x0) / taps;
+  const toneBright = clamp(Math.log2(lp / 500) / Math.log2(14000 / 500), 0, 1);
+  const pts: Array<[number, number]> = [[x0, laneC]];
+  const echoes: Array<{ x: number; y: number; amp: number; left: boolean; k: number }> = [];
+  for (let k = 1; k <= taps; k++) {
+    const left = k % 2 === 1;
+    const amp = Math.pow(fb, k - 1) * (0.35 + 0.65 * mix);
+    const x = x0 + k * dx;
+    const y = left ? laneL : laneR;
+    pts.push([x, y]);
+    echoes.push({ x, y, amp, left, k });
+  }
+  const motion = pathFrom(pts);
+  return (
+    <g>
+      <Header title="PING-PONG · STEREO BOUNCE" readout={`${Math.round(ms)} ms · fb ${Math.round(fb * 100)}%`} dim={dim} txt={txt} />
+      {[laneL, laneC, laneR].map((y, i) => (
+        <g key={i}>
+          <line x1={L + 12} x2={R} y1={y} y2={y} stroke={dim} strokeOpacity={i === 1 ? 0.12 : 0.22} strokeWidth={0.7} strokeDasharray={i === 1 ? '2 4' : undefined} />
+          <Lbl x={L} y={y + 3} fill={dim} size={8}>
+            {['L', 'C', 'R'][i]}
+          </Lbl>
+        </g>
+      ))}
+      <path d={motion} fill="none" stroke={acc} strokeOpacity={0.45} strokeWidth={1.3} strokeLinejoin="round" />
+      <circle cx={x0} cy={laneC} r={7} fill={dim} fillOpacity={0.55} />
+      <Lbl x={x0} y={laneC + 3} fill="var(--studio-canvas-bg)" anchor="middle" size={7} opacity={1}>
+        DRY
+      </Lbl>
+      {echoes.map((e) => {
+        const r = 2.6 + 7 * e.amp;
+        const color = e.left ? acc : txt;
+        const op = Math.max(0.22, e.amp) * (0.55 + 0.45 * toneBright);
+        return (
+          <g key={e.k}>
+            <circle cx={e.x} cy={e.y} r={r + 4} fill="none" stroke={color} strokeOpacity={op * 0.5} strokeWidth={1} />
+            <circle cx={e.x} cy={e.y} r={r} fill={color} fillOpacity={op} />
+            <Lbl x={e.x} y={H - 4} fill={dim} anchor="middle" size={7}>
+              {Math.round(e.k * ms)}
+            </Lbl>
+          </g>
+        );
+      })}
+      <Lbl x={L} y={H - 4} fill={dim} size={7}>
+        ms
+      </Lbl>
+      <Lbl x={R} y={T + 2} fill={txt} anchor="end" size={7}>
+        LP {lp >= 1000 ? `${(lp / 1000).toFixed(1)}k` : lp}
+      </Lbl>
+      {animate ? (
+        <circle r={3.2} fill="var(--studio-canvas-bg)" stroke={txt} strokeWidth={1.4}>
+          <animateMotion dur="2.6s" repeatCount="indefinite" path={motion} />
+        </circle>
+      ) : null}
+    </g>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Stereo imager: soundstage fan + width per frequency                 */
+/* ------------------------------------------------------------------ */
+function StereoImagerVisual({ p, acc, txt, dim }: VProps) {
+  const master = clamp(p.width ?? 100, 0, 200) / 100;
+  const mono = (p.monoCheck ?? 0) >= 0.5;
+  const lowW = mono ? 0 : clamp(p.lowWidth ?? 50, 0, 150) * master;
+  const highW = mono ? 0 : clamp(p.highWidth ?? 145, 0, 200) * master;
+  const bal = clamp(p.balance ?? 0, -100, 100) / 100;
+  const cx = 82;
+  const baseY = B + 2;
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const pt = (deg: number, r: number): [number, number] => [cx + Math.sin(rad(deg)) * r, baseY - Math.cos(rad(deg)) * r];
+  const half = (w: number) => clamp((w / 100) * 38, 0, 86);
+  const centerDeg = bal * 22;
+  const sector = (w: number, r: number) => {
+    const h = half(w);
+    const a0 = centerDeg - h;
+    const a1 = centerDeg + h;
+    const s = pt(a0, r);
+    const e = pt(a1, r);
+    if (h < 0.8) return `M${n1(cx)} ${n1(baseY)} L${n1(pt(centerDeg, r)[0])} ${n1(pt(centerDeg, r)[1])}`;
+    return `M${n1(cx)} ${n1(baseY)} L${n1(s[0])} ${n1(s[1])} A${r} ${r} 0 0 1 ${n1(e[0])} ${n1(e[1])} Z`;
+  };
+  const rHigh = 74;
+  const rLow = 44;
+  const spkL = pt(-46, 80);
+  const spkR = pt(46, 80);
+
+  const fx0 = 196;
+  const fx1 = R;
+  const logSpan = Math.log10(20000) - Math.log10(20);
+  const xF = (f: number) => fx0 + ((Math.log10(f) - Math.log10(20)) / logSpan) * (fx1 - fx0);
+  const yW = (w: number) => B - (clamp(w, 0, 200) / 200) * (B - T - 4);
+  const prof: Array<[number, number]> = [];
+  for (let i = 0; i <= 60; i++) {
+    const f = Math.pow(10, Math.log10(20) + (i / 60) * logSpan);
+    const s = 1 / (1 + Math.pow(250 / f, 4));
+    prof.push([xF(f), yW(lowW + (highW - lowW) * s)]);
+  }
+  return (
+    <g>
+      <Header title="STEREO IMAGER · LOW vs HIGH" readout={mono ? 'MONO' : `${Math.round(lowW)}% | ${Math.round(highW)}%`} dim={dim} txt={txt} />
+      <path d={`M${n1(pt(-90, rHigh + 4)[0])} ${n1(baseY)} L${n1(pt(90, rHigh + 4)[0])} ${n1(baseY)}`} stroke={dim} strokeOpacity={0.3} strokeWidth={0.8} />
+      <path d={sector(highW, rHigh)} fill={txt} fillOpacity={mono ? 0 : 0.18} stroke={txt} strokeWidth={1.3} strokeLinejoin="round" />
+      <path d={sector(lowW, rLow)} fill={acc} fillOpacity={mono ? 0 : 0.38} stroke={acc} strokeWidth={1.6} strokeLinejoin="round" />
+      <circle cx={cx} cy={baseY} r={3.2} fill={dim} />
+      <rect x={spkL[0] - 5} y={spkL[1] - 4} width={10} height={8} rx={2} fill={dim} fillOpacity={0.55} />
+      <rect x={spkR[0] - 5} y={spkR[1] - 4} width={10} height={8} rx={2} fill={dim} fillOpacity={0.55} />
+      <Lbl x={spkL[0]} y={spkL[1] - 7} fill={dim} anchor="middle" size={7}>
+        L
+      </Lbl>
+      <Lbl x={spkR[0]} y={spkR[1] - 7} fill={dim} anchor="middle" size={7}>
+        R
+      </Lbl>
+      <Lbl x={cx} y={H - 4} fill={dim} anchor="middle" size={7}>
+        <tspan fill={acc}>LOW</tspan> inner · <tspan fill={txt}>HIGH</tspan> outer
+      </Lbl>
+      <line x1={fx0 - 10} x2={fx0 - 10} y1={T} y2={B} stroke={dim} strokeOpacity={0.2} />
+      <line x1={fx0} x2={fx1} y1={yW(100)} y2={yW(100)} stroke={dim} strokeOpacity={0.4} strokeWidth={0.9} strokeDasharray="3 3" />
+      <Lbl x={fx1} y={yW(100) - 3} fill={dim} anchor="end" size={7}>
+        100%
+      </Lbl>
+      <path d={areaFrom(prof, B)} fill={acc} fillOpacity={0.2} />
+      <path d={pathFrom(prof)} fill="none" stroke={acc} strokeWidth={2.2} strokeLinejoin="round" />
+      <line x1={xF(250)} x2={xF(250)} y1={T} y2={B} stroke={txt} strokeOpacity={0.5} strokeDasharray="3 3" />
+      <Lbl x={xF(250)} y={T + 6} fill={txt} anchor="middle" size={7}>
+        250 Hz
+      </Lbl>
+      {[100, 1000, 10000].map((f) => (
+        <Lbl key={f} x={xF(f)} y={H - 4} fill={dim} anchor="middle" size={7}>
+          {f >= 1000 ? `${f / 1000}k` : f}
+        </Lbl>
+      ))}
+    </g>
+  );
+}
+
 const RENDERERS: Partial<Record<EffectType, React.FC<VProps>>> = {
   'graphic-eq': GraphicEqVisual,
   'multiband-comp': MultibandVisual,
@@ -929,6 +1185,9 @@ const RENDERERS: Partial<Record<EffectType, React.FC<VProps>>> = {
   'formant-shifter': FormantShifterVisual,
   doubler: DoublerVisual,
   'vocal-enhancer': VocalEnhancerVisual,
+  distortion: DistortionVisual,
+  'ping-pong-delay': PingPongVisual,
+  'stereo-imager': StereoImagerVisual,
 };
 
 export interface EffectLiveVisualProps {

@@ -1537,6 +1537,18 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
             ))}
           </div>
 
+          {effect.type === 'distortion' ? (
+            <div className="flex-1 min-h-[120px]">
+              <EffectLiveVisual
+                type="distortion"
+                params={p}
+                enabled={effect.enabled !== false}
+                animate={!props.previewOnly}
+                className="h-full"
+              />
+            </div>
+          ) : (
+            <>
           {/* Transfer Curve + Tape Reels + Live Stereo Lissajous Scope */}
           <div className="flex-1 min-h-[120px] grid grid-cols-12 gap-1.5">
             <div className="col-span-4 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-canvas-bg)] p-1">
@@ -1576,6 +1588,8 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
               />
             </div>
           </div>
+            </>
+          )}
 
           {/* 4 56px Knobs */}
           <div className="shrink-0 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] studio-hw-card p-2 grid grid-cols-2 sm:grid-cols-4 place-items-center gap-1">
@@ -1738,13 +1752,23 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
           </div>
 
           <div className={`${isLandscape ? 'col-span-6' : 'h-56'} min-h-0`}>
-            <StereoLissajousCanvas
-              lSamples={scopeData.l}
-              rSamples={scopeData.r}
-              widthParam={width}
-              monoCheck={mono}
-              correlation={scopeData.correlation}
-            />
+            {effect.type === 'stereo-imager' ? (
+              <EffectLiveVisual
+                type="stereo-imager"
+                params={p}
+                enabled={effect.enabled !== false}
+                animate={!props.previewOnly}
+                className="h-full"
+              />
+            ) : (
+              <StereoLissajousCanvas
+                lSamples={scopeData.l}
+                rSamples={scopeData.r}
+                widthParam={width}
+                monoCheck={mono}
+                correlation={scopeData.correlation}
+              />
+            )}
           </div>
         </div>
       );
@@ -1807,6 +1831,17 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
               </span>
             </div>
 
+            {effect.type === 'ping-pong-delay' ? (
+              <div className="w-full flex-1 mt-1 min-h-[56px]">
+                <EffectLiveVisual
+                  type="ping-pong-delay"
+                  params={{ ...p, effectiveMs }}
+                  enabled={effect.enabled !== false}
+                  animate={!props.previewOnly}
+                  className="h-full"
+                />
+              </div>
+            ) : (
             <svg viewBox="0 0 320 68" className="w-full flex-1 mt-1">
               {[0, 1, 2, 3, 4, 5, 6].map((tap) => {
                 const amp = Math.pow(fb, tap);
@@ -1831,6 +1866,7 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
                 );
               })}
             </svg>
+            )}
           </div>
 
           <div className="shrink-0 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] studio-hw-card p-2 grid grid-cols-2 sm:grid-cols-4 place-items-center gap-1">
