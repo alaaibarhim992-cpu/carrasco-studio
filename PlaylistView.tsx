@@ -10,7 +10,6 @@ import {
   Copy,
   Drum,
   Edit3,
-  FolderOpen,
   Magnet,
   Maximize2,
   Mic,
@@ -105,7 +104,6 @@ const AudioWaveformCanvas: React.FC<{
       const midY = cssH / 2;
       const halfH = Math.max(4, (cssH - 4) / 2);
 
-      // Subtle center baseline
       ctx.strokeStyle = palette.canvasGrid;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -356,7 +354,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   onRelinkAudioClip,
   onDetectClipTempo,
   onAlignClipFirstBeat,
-  onOpenTemplates,
+  onOpenTemplates: _onOpenTemplates,
   onOpenPlugin,
   onOpenFxDrawer,
 }) => {
@@ -398,6 +396,10 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   const recStartBeatRef = useRef<number | null>(null);
   const prevCompactRef = useRef<boolean>(viewport.isCompactLandscape);
   const trackRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const shouldSnap = project.snapToGrid && project.quantize !== 'off';
+  const snapBeat = (rawBeat: number) =>
+    shouldSnap ? quantizeBeat(rawBeat, project.quantize) : Number(rawBeat.toFixed(2));
 
   useEffect(() => {
     setClipMenuOpen(false);
@@ -455,14 +457,14 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     }
   }, [isRecording, isPlaying, currentBeat]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (prevCompactRef.current !== viewport.isCompactLandscape) {
       prevCompactRef.current = viewport.isCompactLandscape;
       setToolbarExpanded(!viewport.isCompactLandscape);
     }
   }, [viewport.isCompactLandscape]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const sync = () => {
@@ -574,14 +576,13 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const rawBeat = Math.max(0, x / pxPerBeat);
-    const beat = project.snapToGrid ? quantizeBeat(rawBeat, project.quantize) : rawBeat;
-    onSeekBeat(beat);
+    onSeekBeat(snapBeat(rawBeat));
   };
 
   const handleLaneDoubleClick = (trackId: string, e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const rawBeat = Math.max(0, (e.clientX - rect.left) / pxPerBeat);
-    const beat = project.snapToGrid ? quantizeBeat(rawBeat, project.quantize) : Math.floor(rawBeat);
+    const beat = shouldSnap ? snapBeat(rawBeat) : Math.floor(rawBeat);
     onAddClip(trackId, beat);
   };
 
@@ -647,12 +648,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       const f = target.files?.[0];
       if (f) {
         const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-        const beat = project.snapToGrid
-          ? quantizeBeat(liveBeat, project.quantize)
-          : liveBeat;
         await handleImportSingleAudio(f, {
           targetTrackId: project.selectedTrackId || undefined,
-          startBeat: Math.max(0, beat),
+          startBeat: Math.max(0, snapBeat(liveBeat)),
         });
       }
       tempInput.remove();
@@ -678,12 +676,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         });
         if (desktopFiles && desktopFiles.length > 0) {
           const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-          const beat = project.snapToGrid
-            ? quantizeBeat(liveBeat, project.quantize)
-            : liveBeat;
           await handleImportSingleAudio(desktopFiles[0], {
             targetTrackId: project.selectedTrackId || undefined,
-            startBeat: Math.max(0, beat),
+            startBeat: Math.max(0, snapBeat(liveBeat)),
           });
           return;
         }
@@ -735,7 +730,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       const rect = sc.getBoundingClientRect();
       const laneX = e.clientX - rect.left + sc.scrollLeft - trackHeaderWidthPx;
       const rawBeat = Math.max(0, laneX / pxPerBeat);
-      dropBeat = project.snapToGrid ? quantizeBeat(rawBeat, project.quantize) : Number(rawBeat.toFixed(2));
+      dropBeat = snapBeat(rawBeat);
     }
 
     const hitTrackId = findTrackAtDropY(e.clientY);
@@ -789,7 +784,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     const deltaBeats = (e.clientX - st.startClientX) / pxPerBeat;
     if (st.mode === 'move') {
       const rawStart = Math.max(0, st.origStartBeat + deltaBeats);
-      const nextStart = project.snapToGrid ? quantizeBeat(rawStart, project.quantize) : Number(rawStart.toFixed(2));
+      const nextStart = snapBeat(rawStart);
       const targetTrackId = findTrackAtClientY(e.clientY, st.origTrackId);
       const targetTrack = project.tracks.find((tr) => tr.id === targetTrackId);
       onUpdateClip(st.clipId, {
@@ -799,7 +794,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       });
     } else {
       const rawDur = Math.max(0.5, st.origDurationBeats + deltaBeats);
-      const nextDur = project.snapToGrid
+      const nextDur = shouldSnap
         ? Math.max(0.25, quantizeBeat(rawDur, project.quantize))
         : Number(rawDur.toFixed(2));
       onUpdateClip(st.clipId, { durationBeats: nextDur });
@@ -839,11 +834,11 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     const delta = (e.clientX - st.startClientX) / pxPerBeat;
     if (st.edge === 'start') {
       const raw = Math.max(0, Math.min(st.origEnd - 1, st.origStart + delta));
-      const snapped = project.snapToGrid ? quantizeBeat(raw, project.quantize) : Number(raw.toFixed(2));
+      const snapped = snapBeat(raw);
       onUpdateLoopRange(Math.min(st.origEnd - 1, snapped), st.origEnd);
     } else {
       const raw = Math.max(st.origStart + 1, st.origEnd + delta);
-      const snapped = project.snapToGrid ? quantizeBeat(raw, project.quantize) : Number(raw.toFixed(2));
+      const snapped = snapBeat(raw);
       onUpdateLoopRange(st.origStart, Math.max(st.origStart + 1, snapped));
     }
   };
@@ -912,12 +907,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           const f = e.target.files?.[0];
           if (f) {
             const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-            const beat = project.snapToGrid
-              ? quantizeBeat(liveBeat, project.quantize)
-              : liveBeat;
             await handleImportSingleAudio(f, {
               targetTrackId: project.selectedTrackId || undefined,
-              startBeat: Math.max(0, beat),
+              startBeat: Math.max(0, snapBeat(liveBeat)),
             });
           }
           e.target.value = '';
@@ -963,7 +955,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         </div>
       )}
 
-      {/* Top Toolbar Header + Collapse/Fullscreen */}
       <div
         className={`shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-surface)] ${
           viewport.isCompactLandscape ? 'px-2.5 py-1 space-y-1' : 'px-3 py-1.5 space-y-1.5'
@@ -1364,7 +1355,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                       onPasteClip(
                         copiedClip,
                         project.selectedTrackId || copiedClip.trackId,
-                        quantizeBeat(liveBeat, project.quantize)
+                        snapBeat(liveBeat)
                       );
                     }}
                     className="h-8 px-2.5 rounded-md bg-[var(--studio-teal-tint)] text-[var(--studio-teal-text)] text-xs font-medium"
@@ -1399,7 +1390,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         )}
       </div>
 
-      {/* Main Timeline Grid with Multi-Touch Pinch Zoom */}
       <div
         ref={scrollContainerRef}
         {...pinchHandlers}
@@ -1407,7 +1397,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         data-testid="playlist-scroll-container"
       >
         <div className="min-w-full flex flex-col" style={{ width: `${timelineWidthPx + trackHeaderWidthPx}px` }}>
-          {/* Ruler Row + Draggable Loop Start/End Markers */}
           <div className="flex sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)]">
             <div
               className={`${trackHeaderClass} shrink-0 px-2 sm:px-3 ${
@@ -1421,7 +1410,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               style={{ width: `${timelineWidthPx}px` }}
               onClick={handleRulerClick}
             >
-              {/* Draggable Loop Region & Handles */}
               <div
                 className={`absolute top-0 bottom-0 border-x-2 ${
                   project.loopEnabled
@@ -1485,7 +1473,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   </div>
                 );
               })}
-              {/* Triangle-top Playhead */}
               <PlaylistPlayheadLine
                 isPlaying={isPlaying}
                 fallbackBeat={currentBeat}
@@ -1495,7 +1482,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
             </div>
           </div>
 
-          {/* Empty Timeline Grid (direct start, no card) */}
           {project.tracks.length === 0 && (
             <div
               data-testid="playlist-empty-timeline"
@@ -1521,7 +1507,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
             </div>
           )}
 
-          {/* Track Rows */}
           {project.tracks.map((track) => {
             const isSelected = project.selectedTrackId === track.id;
             const trackClips = project.clips.filter((c) => c.trackId === track.id);
@@ -1540,7 +1525,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   isSelected ? 'bg-[var(--studio-elevated)]/65' : 'bg-[var(--studio-bg)]'
                 }`}
               >
-                {/* Sticky Track Header with Track-Type Icon, M/S/R & 3-Dot Context Menu */}
                 <div
                   onClick={() => onSelectTrack(track.id)}
                   className={`${trackHeaderClass} shrink-0 ${
@@ -1673,7 +1657,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                       onClick={(e) => {
                         e.stopPropagation();
                         const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-                        onAddClip(track.id, quantizeBeat(liveBeat, project.quantize));
+                        onAddClip(track.id, snapBeat(liveBeat));
                       }}
                       aria-label={`Add clip to ${track.name}`}
                       className="h-6 sm:h-7 px-1.5 sm:px-2 rounded bg-[var(--studio-well-bg)] border border-[var(--studio-border)] hover:bg-[var(--studio-accent)] hover:text-[var(--studio-accent-contrast)] text-[10px] sm:text-[11px] text-[var(--studio-text)] flex items-center gap-0.5 shrink-0"
@@ -1684,7 +1668,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   </div>
                 </div>
 
-                {/* Track Lane Grid */}
                 <div
                   className="relative flex-1"
                   style={{ width: `${timelineWidthPx}px` }}
@@ -1758,7 +1741,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           backgroundColor: `${clip.color}28`,
                         }}
                       >
-                        {/* Drag Handle Header Bar */}
                         {(() => {
                           const headerAsset =
                             clip.type === 'audio' && clip.audioAssetId
@@ -1799,7 +1781,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           );
                         })()}
 
-                        {/* Clip Content */}
                         <div className="h-[calc(100%-20px)] w-full px-0.5 py-0.5 flex items-center">
                           {clip.type === 'audio' && (() => {
                             const asset = clip.audioAssetId
@@ -1869,9 +1850,10 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                   x={n.startBeat * 16}
                                   y={Math.max(2, Math.min(42, 46 - (n.pitch - 30) * 0.8))}
                                   width={Math.max(2, n.durationBeats * 16)}
-                                  height={3}
+                                  height={3.2}
                                   rx={1}
                                   fill={clip.color || 'var(--studio-violet)'}
+                                  opacity={0.92}
                                 />
                               ))}
                             </svg>
@@ -1922,7 +1904,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           )}
                         </div>
 
-                        {/* Right-Edge Resize Handle */}
                         <div
                           onPointerDown={(e) => startClipDrag(e, clip, 'resize')}
                           onPointerMove={moveClipDrag}
@@ -1935,7 +1916,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     );
                   })}
 
-                  {/* Live Recording Audio Waveform Clip on Armed Audio Track */}
                   {isRecording &&
                     track.type === 'audio' &&
                     (track.armed || track.id === project.selectedTrackId) &&
@@ -1956,7 +1936,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         </div>
       </div>
 
-      {/* Collapsible Compact Embedded Mixer Strip (Desktop >= 1024px) */}
       {viewport.width >= 1024 && !viewport.isCompactLandscape && showCompactMixer && (
         <section
           data-testid="playlist-compact-mixer"
@@ -1987,7 +1966,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     </span>
                   </div>
 
-                  {/* Mini Pan Arc Indicator + Interactive Range */}
                   <div className="flex flex-col items-center gap-0.5">
                     <div
                       title={`Pan: ${Math.round(track.pan * 100)}`}
@@ -2004,7 +1982,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     </div>
                   </div>
 
-                  {/* Mini Fader + LED Meter */}
                   <div className="flex items-center justify-center gap-1.5 h-14 px-1">
                     <div className="relative flex-1 h-full flex items-center justify-center">
                       <input
@@ -2029,7 +2006,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     />
                   </div>
 
-                  {/* M / S / FX Compact Controls */}
                   <div className="flex items-center justify-between gap-1">
                     <button
                       type="button"
@@ -2091,7 +2067,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
             </button>
           </div>
 
-          {/* Right Quick FX Dock for Selected Track */}
           {(() => {
             const selTrack =
               project.tracks.find((tr) => tr.id === project.selectedTrackId) ?? project.tracks[0];
@@ -2172,7 +2147,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         </section>
       )}
 
-      {/* Helpful Footer Strip (hidden on ultra-compact landscape phones to maximize tracks) */}
       {!viewport.isCompactLandscape && (
         <div className="shrink-0 px-3 py-1 border-t border-[var(--studio-border)] bg-[var(--studio-surface)] flex items-center justify-between gap-2 text-[11px] text-[var(--studio-text-muted)]">
           <span className="truncate" dir="auto">
@@ -2188,7 +2162,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           </div>
         </div>
       )}
-      {/* Viewport-Clamped Portal Track Options Popover */}
+
       {trackMenuAnchor &&
         typeof document !== 'undefined' &&
         (() => {
