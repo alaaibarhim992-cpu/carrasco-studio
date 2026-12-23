@@ -99,7 +99,6 @@ import {
 } from './core/storage';
 import {
   applyStudioThemeToDocument,
-  cycleStudioTheme,
   persistStudioTheme,
   readStoredTheme,
   StudioTheme,
@@ -169,7 +168,6 @@ function readInitialActiveTab(): ActiveTab {
   return 'playlist';
 }
 
-
 function readInitialLang(): Language {
   try {
     return window.localStorage.getItem(LANG_STORAGE_KEY) === 'ar' ? 'ar' : 'en';
@@ -198,6 +196,15 @@ function sliceAudioChannels(
   const durationSec = (s1 - s0) / Math.max(1, asset.sampleRate);
   const peaks = computeWaveformPeaks(channels[0], 140);
   return { channels, durationSec, peaks };
+}
+
+function formatInstrumentLabel(instrumentId: string): string {
+  const cleaned = instrumentId
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join(' ');
+  return cleaned || 'Synth';
 }
 
 export function App() {
@@ -251,9 +258,13 @@ export function App() {
   const [tapPopoverOpenSignal, setTapPopoverOpenSignal] = useState<number>(0);
   const [storageError, setStorageError] = useState<string>('');
   const [qwertyOctave, setQwertyOctave] = useState<number>(4);
-  const [standaloneInstrumentId, setStandaloneInstrumentId] = useState<CanonicalInstrumentId>('grand-piano');
+  const [standaloneInstrumentId, setStandaloneInstrumentId] =
+    useState<CanonicalInstrumentId>('grand-piano');
   const standaloneInstrumentRef = useRef<CanonicalInstrumentId>(standaloneInstrumentId);
   standaloneInstrumentRef.current = standaloneInstrumentId;
+  const lastPianoRollInstrumentRef = useRef<string | null>(null);
+  const visitedInstrumentsSincePianoRollRef = useRef<boolean>(false);
+
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState<boolean>(false);
   const [fullKeyboardMode, setFullKeyboardMode] = useState<boolean>(false);
   const [activeKeyPitchesMap, setActiveKeyPitchesMap] = useState<Record<string, number>>({});
@@ -292,9 +303,9 @@ export function App() {
   const detectTempoModeRef = useRef<DetectTempoOnImportMode>(detectTempoMode);
   detectTempoModeRef.current = detectTempoMode;
 
-  const pendingAssetSavesRef = useRef<Map<string, Promise<void>>>(new Map());
-  const dirtyAssetsRef = useRef<Map<string, AudioAssetRecord>>(new Map());
-  const inflightHydrationsRef = useRef<Map<string, Promise<void>>>(new Map());
+  const pendingAssetSavesRef = useRef>>(new Map());
+  const dirtyAssetsRef = useRef>(new Map());
+  const inflightHydrationsRef = useRef>>(new Map());
   const startupHydratedRef = useRef<boolean>(false);
 
   const recordingTrackIdRef = useRef<string | null>(null);
@@ -326,13 +337,11 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [toastState]);
 
-  // Sync theme to document root
   useEffect(() => {
     applyStudioThemeToDocument(theme);
     persistStudioTheme(theme);
   }, [theme]);
 
-  // Persist language preference and keep <html> lang, dir, and translate="no" synced
   useEffect(() => {
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, lang);
@@ -502,7 +511,6 @@ export function App() {
               }
             }
 
-            // Lazily migrate legacy Float32 assets into compact encoded WAV v2 assets
             for (const legacy of legacyAssets) {
               if (legacy.channels && legacy.channels.length > 0 && legacy.channels[0].length > 0) {
                 convertLegacyAudioAssetToV2(legacy)
@@ -568,22 +576,16 @@ export function App() {
     });
     for (const asset of dirtyAssetsRef.current.values()) {
       if (!pendingAssetSavesRef.current.has(asset.id)) {
-        persistAudioAsset(asset).catch(() => {
-          // error state already surfaced inside persistAudioAsset
-        });
+        persistAudioAsset(asset).catch(() => {});
       }
     }
   }, [persistAudioAsset]);
 
   useEffect(() => {
     window.__CARRASCO_FLUSH_PROJECT__ = flushProjectRecovery;
-    const onUnload = () => {
-      flushProjectRecovery();
-    };
+    const onUnload = () => flushProjectRecovery();
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        flushProjectRecovery();
-      }
+      if (document.visibilityState === 'hidden') flushProjectRecovery();
     };
     window.addEventListener('beforeunload', onUnload);
     window.addEventListener('pagehide', onUnload);
@@ -598,14 +600,11 @@ export function App() {
     };
   }, [flushProjectRecovery]);
 
-  // Register live project getter & asset hydrator on AudioEngine & load persisted IndexedDB data
   useEffect(() => {
     audioEngine.registerProjectGetter(
       () => projectRef.current,
       (beat) => {
-        if (!isPlayingRef.current) {
-          setCurrentBeat(beat);
-        }
+        if (!isPlayingRef.current) setCurrentBeat(beat);
       }
     );
     audioEngine.registerAssetHydrator(hydrateProjectAudioAssets);
@@ -613,7 +612,6 @@ export function App() {
     let active = true;
     (async () => {
       void requestPersistentStorage();
-
       let lastProj: ProjectState | null = null;
       let allProjs: ProjectState[] = [];
       try {
@@ -628,17 +626,12 @@ export function App() {
           );
         }
       }
-
       if (!active) return;
-      if (allProjs.length > 0) {
-        setSavedProjects(allProjs.map((p) => normalizeProjectState(p)));
-      }
+      if (allProjs.length > 0) setSavedProjects(allProjs.map((p) => normalizeProjectState(p)));
 
       try {
         const allPresets = await loadUserPresetsFromDb();
-        if (active) {
-          setUserPresets(allPresets);
-        }
+        if (active) setUserPresets(allPresets);
       } catch (err) {
         if (active) {
           setStorageError((prev) =>
@@ -646,8 +639,8 @@ export function App() {
           );
         }
       }
-
       if (!active) return;
+
       const userEditedEarly = startupHydratedRef.current;
       startupHydratedRef.current = true;
       const recoveredRaw = userEditedEarly
@@ -676,14 +669,12 @@ export function App() {
     };
   }, [hydrateProjectAudioAssets]);
 
-  // Auto-save active project cleanly (synchronous recovery snapshot + debounced IndexedDB) & sync audio graph
   useEffect(() => {
     audioEngine.rebuildGraph(project);
     audioEngine.updateMixerLevels(project);
     if (!startupHydratedRef.current) return;
 
     saveProjectRecoverySnapshot(project);
-
     const timer = window.setTimeout(() => {
       saveProjectToDb(project)
         .then(() => loadAllProjectsFromDb())
@@ -888,9 +879,7 @@ export function App() {
       setIsRecording(false);
       if (recordedAsset) {
         setAudioAssets((prev) => ({ ...prev, [recordedAsset.id]: recordedAsset }));
-        persistAudioAsset(recordedAsset).catch(() => {
-          // error state already surfaced
-        });
+        persistAudioAsset(recordedAsset).catch(() => {});
         const beatDuration = Math.max(1, (recordedAsset.durationSec * projectRef.current.bpm) / 60);
         const startBeat = audioEngine.getRecordStartBeat();
         const take: VocalTake = {
@@ -940,9 +929,7 @@ export function App() {
         projectRef.current.tracks.find((tr) => tr.id === trackId) ??
         projectRef.current.tracks.find((tr) => tr.type === 'audio') ??
         projectRef.current.tracks[0];
-      if (!targetTrack) {
-        return { ok: false, error: 'No track selected for recording.' };
-      }
+      if (!targetTrack) return { ok: false, error: 'No track selected for recording.' };
       await ensureAllAssetsLoaded();
       const startBeat = projectRef.current.punchEnabled
         ? projectRef.current.punchInBeat
@@ -981,9 +968,7 @@ export function App() {
       if (!recordedAsset) return;
 
       setAudioAssets((prev) => ({ ...prev, [recordedAsset.id]: recordedAsset }));
-      persistAudioAsset(recordedAsset).catch(() => {
-        // error state already surfaced
-      });
+      persistAudioAsset(recordedAsset).catch(() => {});
       audioEngine.loadAudioAsset(recordedAsset).catch((err) => {
         setStorageError(formatStorageErrorMessage(err, 'Audio buffer load failed'));
       });
@@ -1024,7 +1009,6 @@ export function App() {
     [commitProject, persistAudioAsset]
   );
 
-  // Auto-stop vocal recording cleanly when reaching punchOutBeat
   useEffect(() => {
     if (!isRecording || !project.punchEnabled || project.punchOutBeat <= project.punchInBeat) {
       return;
@@ -1066,9 +1050,7 @@ export function App() {
         recordingTrackIdRef.current ??
         projectRef.current.tracks.find((tr) => tr.type === 'audio')?.id ??
         projectRef.current.tracks[0]?.id;
-      if (fallbackTrackId) {
-        handleStopVocalRecord(fallbackTrackId);
-      }
+      if (fallbackTrackId) handleStopVocalRecord(fallbackTrackId);
       return;
     }
 
@@ -1142,11 +1124,8 @@ export function App() {
     (instrumentId: CanonicalInstrumentId, settings: InstrumentControlSettings | undefined) => {
       commitProject((prev) => {
         const nextMap = { ...(prev.instrumentSettings ?? {}) };
-        if (settings === undefined) {
-          delete nextMap[instrumentId];
-        } else {
-          nextMap[instrumentId] = settings;
-        }
+        if (settings === undefined) delete nextMap[instrumentId];
+        else nextMap[instrumentId] = settings;
         return {
           ...prev,
           instrumentSettings: Object.keys(nextMap).length > 0 ? nextMap : undefined,
@@ -1484,19 +1463,22 @@ export function App() {
         (prev) => ({
           ...prev,
           bpm: cleanBpm,
-          clips: opts?.assetId && asset
-            ? prev.clips.map((c) =>
-                c.type === 'audio' && c.audioAssetId === opts.assetId
-                  ? {
-                      ...c,
-                      durationBeats: Math.max(
-                        0.5,
-                        ((Math.max(0.05, asset.durationSec - (c.audioStartOffsetSec ?? 0))) * cleanBpm) / 60
-                      ),
-                    }
-                  : c
-              )
-            : prev.clips,
+          clips:
+            opts?.assetId && asset
+              ? prev.clips.map((c) =>
+                  c.type === 'audio' && c.audioAssetId === opts.assetId
+                    ? {
+                        ...c,
+                        durationBeats: Math.max(
+                          0.5,
+                          (Math.max(0.05, asset.durationSec - (c.audioStartOffsetSec ?? 0)) *
+                            cleanBpm) /
+                            60
+                        ),
+                      }
+                    : c
+                )
+              : prev.clips,
         }),
         true
       );
@@ -1534,14 +1516,18 @@ export function App() {
           tempoAnalysis: result,
         };
         setAudioAssets((prev) => ({ ...prev, [asset.id]: updatedAsset }));
-        persistAudioAsset(updatedAsset).catch(() => {
-          // error state already surfaced inside persistAudioAsset
-        });
+        persistAudioAsset(updatedAsset).catch(() => {});
 
         const isConfident =
           result.bpm !== null && !result.uncertain && result.confidence !== 'low';
 
-        if (!opts.forcePrompt && mode === 'auto' && opts.wasEmptyProject && isConfident && result.bpm !== null) {
+        if (
+          !opts.forcePrompt &&
+          mode === 'auto' &&
+          opts.wasEmptyProject &&
+          isConfident &&
+          result.bpm !== null
+        ) {
           applyDetectedBpm(result.bpm, { assetId: asset.id, isAuto: true });
         } else {
           setPendingTempoPrompt({
@@ -1552,9 +1538,10 @@ export function App() {
           });
         }
       } catch {
-        // Non-fatal: never crash import flow if Worker tempo analysis throws
         if (opts.forcePrompt) {
-          showToast(lang === 'ar' ? 'تعذر تحليل تيمبو هذا الملف.' : 'Could not analyze tempo for this audio.');
+          showToast(
+            lang === 'ar' ? 'تعذر تحليل تيمبو هذا الملف.' : 'Could not analyze tempo for this audio.'
+          );
         }
       }
     },
@@ -1566,7 +1553,9 @@ export function App() {
       const asset = clip.audioAssetId ? audioAssetsRef.current[clip.audioAssetId] : undefined;
       if (!asset || !asset.channels?.[0]?.length) {
         showToast(
-          lang === 'ar' ? 'انتظر اكتمال تحميل الصوت أو أعد ربط الملف.' : 'Audio is still loading or missing.'
+          lang === 'ar'
+            ? 'انتظر اكتمال تحميل الصوت أو أعد ربط الملف.'
+            : 'Audio is still loading or missing.'
         );
         return;
       }
@@ -1584,7 +1573,9 @@ export function App() {
       const asset = clip.audioAssetId ? audioAssetsRef.current[clip.audioAssetId] : undefined;
       if (!asset || !asset.channels?.[0]?.length) {
         showToast(
-          lang === 'ar' ? 'انتظر اكتمال تحميل الصوت أو أعد ربط الملف.' : 'Audio is still loading or missing.'
+          lang === 'ar'
+            ? 'انتظر اكتمال تحميل الصوت أو أعد ربط الملف.'
+            : 'Audio is still loading or missing.'
         );
         return;
       }
@@ -2011,9 +2002,7 @@ export function App() {
   const handleBounceCompToTrack = useCallback(
     (trackId: string, mergedAsset: AudioAssetRecord) => {
       setAudioAssets((prev) => ({ ...prev, [mergedAsset.id]: mergedAsset }));
-      persistAudioAsset(mergedAsset).catch(() => {
-        // error state surfaced inside persistAudioAsset
-      });
+      persistAudioAsset(mergedAsset).catch(() => {});
       audioEngine.loadAudioAsset(mergedAsset).catch((err) => {
         setStorageError(formatStorageErrorMessage(err, 'Comp buffer load failed'));
       });
@@ -2059,9 +2048,7 @@ export function App() {
         return next;
       });
       assetsToStore.forEach((a) => {
-        persistAudioAsset(a).catch(() => {
-          // error state surfaced inside persistAudioAsset
-        });
+        persistAudioAsset(a).catch(() => {});
         audioEngine.loadAudioAsset(a).catch((err) => {
           setStorageError(formatStorageErrorMessage(err, 'Processed vocal buffer load failed'));
         });
@@ -2105,7 +2092,6 @@ export function App() {
     [commitProject, persistAudioAsset, showToast]
   );
 
-  // Desktop integrations (shortcuts, drag-and-drop, external MIDI)
   const selectedTrackObj = useMemo(
     () => project.tracks.find((tr) => tr.id === project.selectedTrackId) ?? project.tracks[0],
     [project.tracks, project.selectedTrackId]
@@ -2129,7 +2115,8 @@ export function App() {
 
   const qwertyTargetTrack = resolveQwertyTrack(project);
   const isDrumQwertyTarget = qwertyTargetTrack
-    ? qwertyTargetTrack.type === 'drum' || resolveInstrumentId(qwertyTargetTrack.instrument) === 'drum-kit'
+    ? qwertyTargetTrack.type === 'drum' ||
+      resolveInstrumentId(qwertyTargetTrack.instrument) === 'drum-kit'
     : standaloneInstrumentId === 'drum-kit';
 
   useEffect(() => {
@@ -2223,6 +2210,8 @@ export function App() {
       setProject(fresh);
       setHistoryPast([]);
       setHistoryFuture([]);
+      lastPianoRollInstrumentRef.current = null;
+      visitedInstrumentsSincePianoRollRef.current = false;
       showToast(lang === 'ar' ? 'تم إنشاء مشروع جديد فارغ' : 'Created new blank project');
     },
     onOpenProjects: () => setModalMode('projects'),
@@ -2255,7 +2244,6 @@ export function App() {
     },
   });
 
-  // Resolve plugin window target (track, bus, or master)
   const resolvedPlugin = useMemo(() => {
     if (!openPluginTarget) return null;
     if (openPluginTarget.target === 'master') {
@@ -2383,12 +2371,90 @@ export function App() {
     };
   }, [openPluginTarget, project, commitProject]);
 
-  const navigateTo = useCallback((tab: ActiveTab, opts?: { openAiMixer?: boolean }) => {
-    setMixerOpenAiOnMount(Boolean(opts?.openAiMixer));
-    const resolved = resolveWorkspaceTabRoute(tab) as ActiveTab;
-    setActiveTab(resolved);
-    setPortraitMoreOpen(false);
-  }, []);
+  const openPianoRollWithNewPageIfNeeded = useCallback(
+    (instrumentId: CanonicalInstrumentId) => {
+      const prevInst = lastPianoRollInstrumentRef.current;
+      const shouldCreateNewPage =
+        visitedInstrumentsSincePianoRollRef.current &&
+        prevInst !== null &&
+        prevInst !== instrumentId;
+
+      lastPianoRollInstrumentRef.current = instrumentId;
+      visitedInstrumentsSincePianoRollRef.current = false;
+
+      if (shouldCreateNewPage) {
+        const label = formatInstrumentLabel(instrumentId);
+        const colorPalette = ['#21ED5C', '#3697FC', '#BE3AFC', '#FB7628', '#01E4F2'];
+        const color = colorPalette[projectRef.current.tracks.length % colorPalette.length];
+        const trackId = `trk-midi-${Date.now().toString(36)}`;
+        const clipId = `clip-midi-${Date.now().toString(36)}`;
+
+        const newTrack: Track = {
+          id: trackId,
+          name: label,
+          type: 'midi',
+          color,
+          instrument: instrumentId,
+          volume: 1.0,
+          pan: 0,
+          mute: false,
+          solo: false,
+          armed: false,
+          inputGain: 1.0,
+          directMonitor: false,
+          sendReverb: 0,
+          sendDelay: 0,
+          busTarget: 'music',
+          effects: [],
+          takes: [],
+          compRegions: [],
+        };
+
+        const newClip: Clip = {
+          id: clipId,
+          trackId,
+          name: `${label} Pattern`,
+          type: 'midi',
+          startBeat: 0,
+          durationBeats: 8,
+          color,
+          notes: [],
+        };
+
+        commitProject((prev) => ({
+          ...prev,
+          tracks: [...prev.tracks, newTrack],
+          clips: [...prev.clips, newClip],
+          selectedTrackId: trackId,
+          selectedClipId: clipId,
+        }));
+
+        showToast(
+          lang === 'ar'
+            ? `تم فتح صفحة بيانو جديدة بصوت ${label}`
+            : `Opened new Piano Roll page for ${label}`
+        );
+      }
+    },
+    [commitProject, lang, showToast]
+  );
+
+  const navigateTo = useCallback(
+    (tab: ActiveTab, opts?: { openAiMixer?: boolean }) => {
+      setMixerOpenAiOnMount(Boolean(opts?.openAiMixer));
+      const resolved = resolveWorkspaceTabRoute(tab) as ActiveTab;
+
+      if (resolved === 'instruments') {
+        visitedInstrumentsSincePianoRollRef.current = true;
+      } else if (resolved === 'pianoroll') {
+        openPianoRollWithNewPageIfNeeded(standaloneInstrumentRef.current);
+      }
+
+      setActiveTab(resolved);
+      setPortraitMoreOpen(false);
+    },
+    [openPianoRollWithNewPageIfNeeded]
+  );
 
   useEffect(() => {
     if (activeTab === 'samples') {
@@ -2447,9 +2513,7 @@ export function App() {
   const showSidebarRail = !isPortraitMobile && !(viewport.isCompactLandscape && railCollapsed);
 
   useEffect(() => {
-    if (viewport.isLandscape) {
-      setLandscapeLockError('');
-    }
+    if (viewport.isLandscape) setLandscapeLockError('');
   }, [viewport.isLandscape]);
 
   const lockVerifyTimerRef = useRef<number | null>(null);
@@ -2561,7 +2625,6 @@ export function App() {
       />
 
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
-        {/* Left Studio Workspace Rail */}
         {showSidebarRail && (
           <nav
             aria-label="Studio Workspaces"
@@ -2726,7 +2789,6 @@ export function App() {
           </nav>
         )}
 
-        {/* Active Studio Workspace */}
         <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           {storageError && (
             <div
@@ -2779,221 +2841,173 @@ export function App() {
             onBeforeError={flushProjectRecovery}
             onBack={() => navigateTo(activeTab === 'playlist' ? 'dashboard' : 'playlist')}
           >
-          {activeTab === 'dashboard' && (
-            <DashboardView
-              project={project}
-              savedProjects={savedProjects}
-              lang={lang}
-              onNavigate={(tab, opts) => navigateTo(tab, opts)}
-              onCreateNewProject={(tplId) => {
-                const fresh = normalizeProjectState(
-                  tplId ? createProjectFromTemplate(tplId) : createBlankProject()
-                );
-                setProject(fresh);
-                setHistoryPast([]);
-                setHistoryFuture([]);
-                navigateTo('playlist');
-              }}
-              onOpenProjectsModal={() => setModalMode('projects')}
-              onLoadProject={(proj) => {
-                const normalized = normalizeProjectState(proj);
-                setProject(normalized);
-                setHistoryPast([]);
-                setHistoryFuture([]);
-                navigateTo('playlist');
-                void hydrateProjectAudioAssets(normalized);
-              }}
-              onDeleteProject={(id) => {
-                deleteProjectFromDb(id)
-                  .then(() => loadAllProjectsFromDb())
-                  .then((list) => setSavedProjects(list.map((p) => normalizeProjectState(p))))
-                  .catch((err) => {
-                    setStorageError(formatStorageErrorMessage(err, 'Delete project failed'));
-                  });
-              }}
-            />
-          )}
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                project={project}
+                savedProjects={savedProjects}
+                lang={lang}
+                onNavigate={(tab, opts) => navigateTo(tab, opts)}
+                onCreateNewProject={(tplId) => {
+                  const fresh = normalizeProjectState(
+                    tplId ? createProjectFromTemplate(tplId) : createBlankProject()
+                  );
+                  setProject(fresh);
+                  setHistoryPast([]);
+                  setHistoryFuture([]);
+                  lastPianoRollInstrumentRef.current = null;
+                  visitedInstrumentsSincePianoRollRef.current = false;
+                  navigateTo('playlist');
+                }}
+                onOpenProjectsModal={() => setModalMode('projects')}
+                onLoadProject={(proj) => {
+                  const normalized = normalizeProjectState(proj);
+                  setProject(normalized);
+                  setHistoryPast([]);
+                  setHistoryFuture([]);
+                  lastPianoRollInstrumentRef.current = null;
+                  visitedInstrumentsSincePianoRollRef.current = false;
+                  navigateTo('playlist');
+                  void hydrateProjectAudioAssets(normalized);
+                }}
+                onDeleteProject={(id) => {
+                  deleteProjectFromDb(id)
+                    .then(() => loadAllProjectsFromDb())
+                    .then((list) => setSavedProjects(list.map((p) => normalizeProjectState(p))))
+                    .catch((err) => {
+                      setStorageError(formatStorageErrorMessage(err, 'Delete project failed'));
+                    });
+                }}
+              />
+            )}
 
-          {activeTab === 'playlist' && (
-            <PlaylistView
-              project={project}
-              currentBeat={currentBeat}
-              isPlaying={isPlaying}
-              lang={lang}
-              audioAssets={audioAssets}
-              isRecording={isRecording}
-              onSelectTrack={(trackId) =>
-                commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
-              }
-              onSelectClip={(clipId) =>
-                commitProject((prev) => ({ ...prev, selectedClipId: clipId }), false)
-              }
-              onSeekBeat={(beat) => {
-                audioEngine.seekToBeat(beat);
-                setCurrentBeat(beat);
-              }}
-              onUpdateTrack={handleUpdateTrack}
-              onAddTrack={handleAddTrack}
-              onDeleteTrack={handleDeleteTrack}
-              onAddClip={handleAddClip}
-              onUpdateClip={handleUpdateClip}
-              onDuplicateClip={handleDuplicateClip}
-              onPasteClip={handlePasteClip}
-              onDeleteClip={handleDeleteClip}
-              onSplitClip={handleSplitClip}
-              onMergeClips={handleMergeClips}
-              onUpdateLoopRange={(startBeat, endBeat) =>
-                commitProject(
-                  (prev) => ({
-                    ...prev,
-                    loopStartBeat: startBeat,
-                    loopEndBeat: endBeat,
-                  }),
-                  false
-                )
-              }
-              onToggleSnap={() =>
-                commitProject((prev) => ({ ...prev, snapToGrid: !prev.snapToGrid }), false)
-              }
-              onChangeQuantize={(quantize: QuantizeGrid) =>
-                commitProject((prev) => ({ ...prev, quantize }), false)
-              }
-              onOpenClipEditor={handleOpenClipEditor}
-              onImportAudioFile={handleImportAudioFile}
-              onRelinkAudioClip={handleRelinkAudioClip}
-              onDetectClipTempo={handleDetectClipTempo}
-              onAlignClipFirstBeat={handleAlignClipFirstBeat}
-              onOpenTemplates={() => setModalMode('projects')}
-              onOpenPlugin={(target, trackId, fxId) =>
-                setOpenPluginTarget({ target, trackId, fxId })
-              }
-              onOpenFxDrawer={(trackId) => setPlaylistFxRackTrackId(trackId)}
-            />
-          )}
-
-          {activeTab === 'sequencer' && (
-            <StepSequencerView
-              project={project}
-              currentBeat={currentBeat}
-              isPlaying={isPlaying}
-              lang={lang}
-              playbackMode={sequencerPlaybackMode}
-              onChangePlaybackMode={(mode) => setSequencerPlaybackMode(mode)}
-              onTogglePlay={handleTogglePlay}
-              onUpdatePattern={(pattern) =>
-                commitProject((prev) => ({
-                  ...prev,
-                  patterns: prev.patterns.map((p) => (p.id === pattern.id ? pattern : p)),
-                }))
-              }
-              onAddPattern={() => {
-                const cur =
-                  project.patterns.find((p) => p.id === project.activePatternId) ??
-                  project.patterns[0];
-                const newPat: Pattern = {
-                  id: `pat-${Date.now().toString(36)}`,
-                  name: `Pattern ${project.patterns.length + 1}`,
-                  stepsCount: 16,
-                  kitId: cur?.kitId ?? DRUM_KITS[0].id,
-                  kitVoiceVersion: cur?.kitVoiceVersion ?? DRUM_KITS[0].kitVoiceVersion ?? 2,
-                  lanes: (cur?.lanes ?? DRUM_KITS[0].lanes).map((l) => ({
-                    ...l,
-                    voice: cloneLaneVoiceSpec(l.voice),
-                    steps: l.steps.map((s) => ({ ...s, active: false })),
-                  })),
-                };
-                commitProject((prev) => ({
-                  ...prev,
-                  patterns: [...prev.patterns, newPat],
-                  activePatternId: newPat.id,
-                }));
-              }}
-              onSelectPattern={(patternId) =>
-                commitProject((prev) => ({ ...prev, activePatternId: patternId }), false)
-              }
-              onLoadDrumKit={handleLoadDrumKit}
-              onChangeSwing={(swing) => commitProject((prev) => ({ ...prev, swing }), false)}
-              onInsertPatternToPlaylist={(patternId) => {
-                const insertBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
-                commitProject(
-                  (prev) =>
-                    insertPatternClipIntoPlaylist(prev, {
-                      patternId,
-                      playheadBeat: insertBeat,
-                      selectCreated: true,
-                    }).project
-                );
-                showToast(
-                  lang === 'ar' ? 'تمت الإضافة إلى مساحة العمل' : 'Added to the Workspace'
-                );
-              }}
-              onImportCustomSample={async (file, laneId) => {
-                const asset = await audioEngine.decodeUploadedFile(file);
-                setAudioAssets((prev) => ({ ...prev, [asset.id]: asset }));
-                await audioEngine.loadAudioAsset(asset);
-                await persistAudioAsset(asset);
-                commitProject((prev) => {
-                  const hasPat = prev.patterns.some((p) => p.id === prev.activePatternId) || prev.patterns.length > 0;
-                  if (!hasPat) {
-                    const newPat: Pattern = {
-                      id: `pat-${Date.now().toString(36)}`,
-                      name: 'Pattern 1',
-                      stepsCount: 16,
-                      lanes: [
-                        {
-                          id: `lane-${Date.now().toString(36)}`,
-                          name: asset.name.slice(0, 14),
-                          sampleType: 'custom',
-                          customAudioId: asset.id,
-                          volume: 1.0,
-                          pan: 0,
-                          pitch: 0,
-                          mute: false,
-                          solo: false,
-                          steps: Array.from({ length: 16 }, (_, idx) => ({
-                            active: idx === 0,
-                            velocity: 100,
-                            pitchOffset: 0,
-                            panOffset: 0,
-                            probability: 100,
-                            flam: false,
-                            rollCount: 1,
-                          })),
-                        },
-                      ],
-                    };
-                    return {
+            {activeTab === 'playlist' && (
+              <PlaylistView
+                project={project}
+                currentBeat={currentBeat}
+                isPlaying={isPlaying}
+                lang={lang}
+                audioAssets={audioAssets}
+                isRecording={isRecording}
+                onSelectTrack={(trackId) =>
+                  commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
+                }
+                onSelectClip={(clipId) =>
+                  commitProject((prev) => ({ ...prev, selectedClipId: clipId }), false)
+                }
+                onSeekBeat={(beat) => {
+                  audioEngine.seekToBeat(beat);
+                  setCurrentBeat(beat);
+                }}
+                onUpdateTrack={handleUpdateTrack}
+                onAddTrack={handleAddTrack}
+                onDeleteTrack={handleDeleteTrack}
+                onAddClip={handleAddClip}
+                onUpdateClip={handleUpdateClip}
+                onDuplicateClip={handleDuplicateClip}
+                onPasteClip={handlePasteClip}
+                onDeleteClip={handleDeleteClip}
+                onSplitClip={handleSplitClip}
+                onMergeClips={handleMergeClips}
+                onUpdateLoopRange={(startBeat, endBeat) =>
+                  commitProject(
+                    (prev) => ({
                       ...prev,
-                      patterns: [newPat],
-                      activePatternId: newPat.id,
-                    };
-                  }
-                  const targetPatId = prev.patterns.some((p) => p.id === prev.activePatternId)
-                    ? prev.activePatternId
-                    : prev.patterns[0].id;
-                  return {
+                      loopStartBeat: startBeat,
+                      loopEndBeat: endBeat,
+                    }),
+                    false
+                  )
+                }
+                onToggleSnap={() =>
+                  commitProject((prev) => ({ ...prev, snapToGrid: !prev.snapToGrid }), false)
+                }
+                onChangeQuantize={(quantize: QuantizeGrid) =>
+                  commitProject((prev) => ({ ...prev, quantize }), false)
+                }
+                onOpenClipEditor={handleOpenClipEditor}
+                onImportAudioFile={handleImportAudioFile}
+                onRelinkAudioClip={handleRelinkAudioClip}
+                onDetectClipTempo={handleDetectClipTempo}
+                onAlignClipFirstBeat={handleAlignClipFirstBeat}
+                onOpenTemplates={() => setModalMode('projects')}
+                onOpenPlugin={(target, trackId, fxId) =>
+                  setOpenPluginTarget({ target, trackId, fxId })
+                }
+                onOpenFxDrawer={(trackId) => setPlaylistFxRackTrackId(trackId)}
+              />
+            )}
+
+            {activeTab === 'sequencer' && (
+              <StepSequencerView
+                project={project}
+                currentBeat={currentBeat}
+                isPlaying={isPlaying}
+                lang={lang}
+                playbackMode={sequencerPlaybackMode}
+                onChangePlaybackMode={(mode) => setSequencerPlaybackMode(mode)}
+                onTogglePlay={handleTogglePlay}
+                onUpdatePattern={(pattern) =>
+                  commitProject((prev) => ({
                     ...prev,
-                    patterns: prev.patterns.map((pat) => {
-                      if (pat.id !== targetPatId) return pat;
-                      if (laneId) {
-                        return {
-                          ...pat,
-                          lanes: pat.lanes.map((lane) =>
-                            lane.id === laneId
-                              ? {
-                                  ...lane,
-                                  name: asset.name.slice(0, 14),
-                                  sampleType: 'custom',
-                                  customAudioId: asset.id,
-                                }
-                              : lane
-                          ),
-                        };
-                      }
-                      return {
-                        ...pat,
+                    patterns: prev.patterns.map((p) => (p.id === pattern.id ? pattern : p)),
+                  }))
+                }
+                onAddPattern={() => {
+                  const cur =
+                    project.patterns.find((p) => p.id === project.activePatternId) ??
+                    project.patterns[0];
+                  const newPat: Pattern = {
+                    id: `pat-${Date.now().toString(36)}`,
+                    name: `Pattern ${project.patterns.length + 1}`,
+                    stepsCount: 16,
+                    kitId: cur?.kitId ?? DRUM_KITS[0].id,
+                    kitVoiceVersion: cur?.kitVoiceVersion ?? DRUM_KITS[0].kitVoiceVersion ?? 2,
+                    lanes: (cur?.lanes ?? DRUM_KITS[0].lanes).map((l) => ({
+                      ...l,
+                      voice: cloneLaneVoiceSpec(l.voice),
+                      steps: l.steps.map((s) => ({ ...s, active: false })),
+                    })),
+                  };
+                  commitProject((prev) => ({
+                    ...prev,
+                    patterns: [...prev.patterns, newPat],
+                    activePatternId: newPat.id,
+                  }));
+                }}
+                onSelectPattern={(patternId) =>
+                  commitProject((prev) => ({ ...prev, activePatternId: patternId }), false)
+                }
+                onLoadDrumKit={handleLoadDrumKit}
+                onChangeSwing={(swing) => commitProject((prev) => ({ ...prev, swing }), false)}
+                onInsertPatternToPlaylist={(patternId) => {
+                  const insertBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
+                  commitProject(
+                    (prev) =>
+                      insertPatternClipIntoPlaylist(prev, {
+                        patternId,
+                        playheadBeat: insertBeat,
+                        selectCreated: true,
+                      }).project
+                  );
+                  showToast(
+                    lang === 'ar' ? 'تمت الإضافة إلى مساحة العمل' : 'Added to the Workspace'
+                  );
+                }}
+                onImportCustomSample={async (file, laneId) => {
+                  const asset = await audioEngine.decodeUploadedFile(file);
+                  setAudioAssets((prev) => ({ ...prev, [asset.id]: asset }));
+                  await audioEngine.loadAudioAsset(asset);
+                  await persistAudioAsset(asset);
+                  commitProject((prev) => {
+                    const hasPat =
+                      prev.patterns.some((p) => p.id === prev.activePatternId) ||
+                      prev.patterns.length > 0;
+                    if (!hasPat) {
+                      const newPat: Pattern = {
+                        id: `pat-${Date.now().toString(36)}`,
+                        name: 'Pattern 1',
+                        stepsCount: 16,
                         lanes: [
-                          ...pat.lanes,
                           {
                             id: `lane-${Date.now().toString(36)}`,
                             name: asset.name.slice(0, 14),
@@ -3004,8 +3018,8 @@ export function App() {
                             pitch: 0,
                             mute: false,
                             solo: false,
-                            steps: Array.from({ length: pat.stepsCount }, () => ({
-                              active: false,
+                            steps: Array.from({ length: 16 }, (_, idx) => ({
+                              active: idx === 0,
                               velocity: 100,
                               pitchOffset: 0,
                               panOffset: 0,
@@ -3016,499 +3030,559 @@ export function App() {
                           },
                         ],
                       };
-                    }),
+                      return {
+                        ...prev,
+                        patterns: [newPat],
+                        activePatternId: newPat.id,
+                      };
+                    }
+                    const targetPatId = prev.patterns.some((p) => p.id === prev.activePatternId)
+                      ? prev.activePatternId
+                      : prev.patterns[0].id;
+                    return {
+                      ...prev,
+                      patterns: prev.patterns.map((pat) => {
+                        if (pat.id !== targetPatId) return pat;
+                        if (laneId) {
+                          return {
+                            ...pat,
+                            lanes: pat.lanes.map((lane) =>
+                              lane.id === laneId
+                                ? {
+                                    ...lane,
+                                    name: asset.name.slice(0, 14),
+                                    sampleType: 'custom',
+                                    customAudioId: asset.id,
+                                  }
+                                : lane
+                            ),
+                          };
+                        }
+                        return {
+                          ...pat,
+                          lanes: [
+                            ...pat.lanes,
+                            {
+                              id: `lane-${Date.now().toString(36)}`,
+                              name: asset.name.slice(0, 14),
+                              sampleType: 'custom',
+                              customAudioId: asset.id,
+                              volume: 1.0,
+                              pan: 0,
+                              pitch: 0,
+                              mute: false,
+                              solo: false,
+                              steps: Array.from({ length: pat.stepsCount }, () => ({
+                                active: false,
+                                velocity: 100,
+                                pitchOffset: 0,
+                                panOffset: 0,
+                                probability: 100,
+                                flam: false,
+                                rollCount: 1,
+                              })),
+                            },
+                          ],
+                        };
+                      }),
+                    };
+                  });
+                  showToast(`Loaded sample "${asset.name}"`);
+                  return asset;
+                }}
+              />
+            )}
+
+            {activeTab === 'pianoroll' && (
+              <PianoRollView
+                project={project}
+                currentBeat={currentBeat}
+                isPlaying={isPlaying}
+                lang={lang}
+                canUndo={historyPast.length > 0}
+                canRedo={historyFuture.length > 0}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onToggleSnap={() =>
+                  commitProject((prev) => ({ ...prev, snapToGrid: !prev.snapToGrid }), false)
+                }
+                onChangeQuantize={(quantize) =>
+                  commitProject((prev) => ({ ...prev, quantize }), false)
+                }
+                onSelectTrack={(trackId) =>
+                  commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
+                }
+                onSelectClip={(clipId) =>
+                  commitProject((prev) => ({ ...prev, selectedClipId: clipId }), false)
+                }
+                onUpdateTrack={handleUpdateTrack}
+                onUpdateClipNotes={(clipId, notes) =>
+                  commitProject((prev) => ({
+                    ...prev,
+                    clips: prev.clips.map((c) => (c.id === clipId ? { ...c, notes } : c)),
+                  }))
+                }
+                onUpdateClipDuration={(clipId, durationBeats) =>
+                  commitProject((prev) => ({
+                    ...prev,
+                    clips: prev.clips.map((c) =>
+                      c.id === clipId ? { ...c, durationBeats } : c
+                    ),
+                  }))
+                }
+                onCreateMidiClip={(trackId) => {
+                  const tr = project.tracks.find((t) => t.id === trackId);
+                  const newClip: Clip = {
+                    id: `clip-midi-${Date.now().toString(36)}`,
+                    trackId,
+                    name: `${tr?.name ?? 'MIDI'} Pattern`,
+                    type: 'midi',
+                    startBeat: 0,
+                    durationBeats: 8,
+                    color: tr?.color ?? '#3B82F6',
+                    notes: [],
                   };
-                });
-                showToast(`Loaded sample "${asset.name}"`);
-                return asset;
-              }}
-            />
-          )}
+                  commitProject((prev) => ({
+                    ...prev,
+                    clips: [...prev.clips, newClip],
+                    selectedTrackId: trackId,
+                    selectedClipId: newClip.id,
+                  }));
+                }}
+                externalPressedPitches={activeMidiPitches}
+              />
+            )}
 
-          {activeTab === 'pianoroll' && (
-            <PianoRollView
-              project={project}
-              currentBeat={currentBeat}
-              isPlaying={isPlaying}
-              lang={lang}
-              canUndo={historyPast.length > 0}
-              canRedo={historyFuture.length > 0}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              onToggleSnap={() =>
-                commitProject((prev) => ({ ...prev, snapToGrid: !prev.snapToGrid }), false)
-              }
-              onChangeQuantize={(quantize) =>
-                commitProject((prev) => ({ ...prev, quantize }), false)
-              }
-              onSelectTrack={(trackId) =>
-                commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
-              }
-              onSelectClip={(clipId) =>
-                commitProject((prev) => ({ ...prev, selectedClipId: clipId }), false)
-              }
-              onUpdateTrack={handleUpdateTrack}
-              onUpdateClipNotes={(clipId, notes) =>
-                commitProject((prev) => ({
-                  ...prev,
-                  clips: prev.clips.map((c) => (c.id === clipId ? { ...c, notes } : c)),
-                }))
-              }
-              onUpdateClipDuration={(clipId, durationBeats) =>
-                commitProject((prev) => ({
-                  ...prev,
-                  clips: prev.clips.map((c) =>
-                    c.id === clipId ? { ...c, durationBeats } : c
-                  ),
-                }))
-              }
-              onCreateMidiClip={(trackId) => {
-                const tr = project.tracks.find((t) => t.id === trackId);
-                const newClip: Clip = {
-                  id: `clip-midi-${Date.now().toString(36)}`,
-                  trackId,
-                  name: `${tr?.name ?? 'MIDI'} Pattern`,
-                  type: 'midi',
-                  startBeat: 0,
-                  durationBeats: 8,
-                  color: tr?.color ?? '#3B82F6',
-                  notes: [],
-                };
-                commitProject((prev) => ({
-                  ...prev,
-                  clips: [...prev.clips, newClip],
-                  selectedTrackId: trackId,
-                  selectedClipId: newClip.id,
-                }));
-              }}
-              externalPressedPitches={activeMidiPitches}
-            />
-          )}
+            {activeTab === 'mixer' && (
+              <MixerAndFxView
+                project={project}
+                isPlaying={isPlaying}
+                userPresets={userPresets}
+                lang={lang}
+                isRecording={isRecording}
+                onSelectTrack={(trackId) =>
+                  commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
+                }
+                onUpdateTrack={handleUpdateTrack}
+                onUpdateProject={(patch, recordHistory = true) =>
+                  commitProject((prev) => ({ ...prev, ...patch }), recordHistory)
+                }
+                onUpdateMasterVolume={(masterVolume) =>
+                  commitProject((prev) => ({ ...prev, masterVolume }), false)
+                }
+                onUpdateMasterEffects={(masterEffects) =>
+                  commitProject((prev) => ({ ...prev, masterEffects }))
+                }
+                onOpenPlugin={(target, trackId, fxId) =>
+                  setOpenPluginTarget({ target, trackId, fxId })
+                }
+                onSaveUserPreset={(name, kind, effects) => {
+                  const preset: UserPresetRecord = {
+                    id: `usr-fx-${Date.now().toString(36)}`,
+                    name,
+                    kind,
+                    effects: effects.map((e) => ({ ...e, params: { ...e.params } })),
+                    createdAt: Date.now(),
+                  };
+                  setUserPresets((prev) => [preset, ...prev]);
+                  saveUserPresetToDb(preset).catch(() => undefined);
+                  showToast(`Saved preset "${name}"`);
+                }}
+                initialShowAiMixer={mixerOpenAiOnMount}
+                onApplyAiMixReport={(report: AIMixReport) => {
+                  commitProject((prev) => applyAiMixReportToProject(prev, report));
+                  showToast('AI Mix recommendations applied');
+                }}
+                onNotifyWithUndo={(msg) =>
+                  showToast(msg, {
+                    actionLabel: lang === 'ar' ? 'تراجع' : 'Undo',
+                    onAction: handleUndo,
+                  })
+                }
+              />
+            )}
 
-          {activeTab === 'mixer' && (
-            <MixerAndFxView
-              project={project}
-              isPlaying={isPlaying}
-              userPresets={userPresets}
-              lang={lang}
-              isRecording={isRecording}
-              onSelectTrack={(trackId) =>
-                commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
-              }
-              onUpdateTrack={handleUpdateTrack}
-              onUpdateProject={(patch, recordHistory = true) =>
-                commitProject((prev) => ({ ...prev, ...patch }), recordHistory)
-              }
-              onUpdateMasterVolume={(masterVolume) =>
-                commitProject((prev) => ({ ...prev, masterVolume }), false)
-              }
-              onUpdateMasterEffects={(masterEffects) =>
-                commitProject((prev) => ({ ...prev, masterEffects }))
-              }
-              onOpenPlugin={(target, trackId, fxId) =>
-                setOpenPluginTarget({ target, trackId, fxId })
-              }
-              onSaveUserPreset={(name, kind, effects) => {
-                const preset: UserPresetRecord = {
-                  id: `usr-fx-${Date.now().toString(36)}`,
-                  name,
-                  kind,
-                  effects: effects.map((e) => ({ ...e, params: { ...e.params } })),
-                  createdAt: Date.now(),
-                };
-                setUserPresets((prev) => [preset, ...prev]);
-                saveUserPresetToDb(preset).catch(() => undefined);
-                showToast(`Saved preset "${name}"`);
-              }}
-              initialShowAiMixer={mixerOpenAiOnMount}
-              onApplyAiMixReport={(report: AIMixReport) => {
-                commitProject((prev) => applyAiMixReportToProject(prev, report));
-                showToast('AI Mix recommendations applied');
-              }}
-              onNotifyWithUndo={(msg) =>
-                showToast(msg, {
-                  actionLabel: lang === 'ar' ? 'تراجع' : 'Undo',
-                  onAction: handleUndo,
-                })
-              }
-            />
-          )}
+            {activeTab === 'vocals' && (
+              <VocalStudioView
+                project={project}
+                isRecording={isRecording}
+                isPlaying={isPlaying}
+                audioAssets={audioAssets}
+                lang={lang}
+                onSelectTrack={(trackId) =>
+                  commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
+                }
+                onUpdateTrack={handleUpdateTrack}
+                onUpdateProject={(patch) =>
+                  commitProject((prev) => ({ ...prev, ...patch }), false)
+                }
+                onTogglePlay={handleTogglePlay}
+                onStartVocalRecord={handleStartVocalRecord}
+                onStopVocalRecord={handleStopVocalRecord}
+                onImportVocalFile={(trackId, file) =>
+                  handleImportAudioFile(
+                    file,
+                    trackId ? { targetTrackId: trackId } : { createNewTrack: true }
+                  )
+                }
+                onTrimVocalTake={handleTrimVocalTake}
+                onSplitVocalTake={handleSplitVocalTake}
+                onBounceCompToTrack={handleBounceCompToTrack}
+                onSaveProcessedVocal={handleSaveProcessedVocal}
+                onAddAudioTrack={() => handleAddTrack('audio')}
+              />
+            )}
 
-          {activeTab === 'vocals' && (
-            <VocalStudioView
-              project={project}
-              isRecording={isRecording}
-              isPlaying={isPlaying}
-              audioAssets={audioAssets}
-              lang={lang}
-              onSelectTrack={(trackId) =>
-                commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
-              }
-              onUpdateTrack={handleUpdateTrack}
-              onUpdateProject={(patch) =>
-                commitProject((prev) => ({ ...prev, ...patch }), false)
-              }
-              onTogglePlay={handleTogglePlay}
-              onStartVocalRecord={handleStartVocalRecord}
-              onStopVocalRecord={handleStopVocalRecord}
-              onImportVocalFile={(trackId, file) =>
-                handleImportAudioFile(
-                  file,
-                  trackId ? { targetTrackId: trackId } : { createNewTrack: true }
-                )
-              }
-              onTrimVocalTake={handleTrimVocalTake}
-              onSplitVocalTake={handleSplitVocalTake}
-              onBounceCompToTrack={handleBounceCompToTrack}
-              onSaveProcessedVocal={handleSaveProcessedVocal}
-              onAddAudioTrack={() => handleAddTrack('audio')}
-            />
-          )}
+            {(activeTab === 'library' || activeTab === 'samples') && (
+              <SoundLibraryView
+                project={project}
+                lang={lang}
+                audioAssets={audioAssets}
+                onLoadDrumKit={handleLoadDrumKit}
+                onInsertMelodicLoop={(loopId, includeOptionalLayer) => {
+                  commitProject((prev) =>
+                    insertMelodicLoopIntoProject(prev, loopId, { includeOptionalLayer })
+                  );
+                }}
+                onApplyVocalPreset={(presetId) => {
+                  const vp = VOCAL_PRESETS.find((p) => p.id === presetId);
+                  if (!vp) return;
+                  commitProject((prev) => {
+                    let tracks = prev.tracks;
+                    let vocalTrack =
+                      prev.tracks.find((t) => t.type === 'audio') ?? prev.tracks[0];
+                    if (!vocalTrack) {
+                      vocalTrack = {
+                        id: `trk-vox-${Date.now().toString(36)}`,
+                        name: 'Audio 1',
+                        type: 'audio',
+                        color: '#BE3AFC',
+                        instrument: 'piano',
+                        volume: 1.0,
+                        pan: 0,
+                        mute: false,
+                        solo: false,
+                        armed: true,
+                        inputGain: 1.0,
+                        directMonitor: false,
+                        sendReverb: 0,
+                        sendDelay: 0,
+                        busTarget: 'vocals',
+                        effects: [],
+                        takes: [],
+                        compRegions: [],
+                      };
+                      tracks = [...prev.tracks, vocalTrack];
+                    }
+                    return {
+                      ...prev,
+                      tracks: tracks.map((t) =>
+                        t.id !== vocalTrack.id
+                          ? t
+                          : {
+                              ...t,
+                              effects: vp.effects.map((fx) => ({
+                                ...fx,
+                                id: `fx-${fx.type}-${Math.random().toString(36).slice(2, 6)}`,
+                                params: { ...fx.params },
+                              })),
+                            }
+                      ),
+                    };
+                  });
+                }}
+                onApplyMasterPreset={(presetId) => {
+                  const mp = MASTER_PRESETS.find((p) => p.id === presetId);
+                  if (!mp) return;
+                  commitProject((prev) => ({
+                    ...prev,
+                    masterEffects: mp.effects.map((fx) => ({
+                      ...fx,
+                      id: `mfx-${fx.type}-${Math.random().toString(36).slice(2, 6)}`,
+                      params: { ...fx.params },
+                    })),
+                  }));
+                }}
+                onImportAudioClip={(file) => handleImportAudioFile(file)}
+                onImportMidiFile={handleImportMidiFile}
+              />
+            )}
 
-          {(activeTab === 'library' || activeTab === 'samples') && (
-            <SoundLibraryView
-              project={project}
-              lang={lang}
-              audioAssets={audioAssets}
-              onLoadDrumKit={handleLoadDrumKit}
-              onInsertMelodicLoop={(loopId, includeOptionalLayer) => {
-                commitProject((prev) =>
-                  insertMelodicLoopIntoProject(prev, loopId, { includeOptionalLayer })
-                );
-              }}
-              onApplyVocalPreset={(presetId) => {
-                const vp = VOCAL_PRESETS.find((p) => p.id === presetId);
-                if (!vp) return;
-                commitProject((prev) => {
-                  let tracks = prev.tracks;
-                  let vocalTrack =
-                    prev.tracks.find((t) => t.type === 'audio') ?? prev.tracks[0];
-                  if (!vocalTrack) {
-                    vocalTrack = {
-                      id: `trk-vox-${Date.now().toString(36)}`,
-                      name: 'Audio 1',
+            {activeTab === 'instruments' && (
+              <InstrumentsView
+                project={project}
+                lang={lang}
+                onSelectTrack={(trackId) =>
+                  commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
+                }
+                onUpdateTrack={handleUpdateTrack}
+                onUpdateInstrumentSettings={handleUpdateInstrumentSettings}
+                onOpenPianoRoll={() => navigateTo('pianoroll')}
+                externalPressedPitches={activeMidiPitches}
+                octave={qwertyOctave}
+                onChangeOctave={setQwertyOctave}
+                onLiveNoteOn={handleLiveInstrumentNoteOn}
+                onLiveNoteOff={handleLiveInstrumentNoteOff}
+                standaloneInstrumentId={standaloneInstrumentId}
+                onChangeStandaloneInstrument={(instId) => {
+                  standaloneInstrumentRef.current = instId;
+                  visitedInstrumentsSincePianoRollRef.current = true;
+                  setStandaloneInstrumentId(instId);
+                }}
+              />
+            )}
+
+            {activeTab === 'effects' && (
+              <EffectsHubView
+                project={project}
+                lang={lang}
+                onSelectTrack={(trackId) =>
+                  commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
+                }
+                onUpdateTrack={handleUpdateTrack}
+                onUpdateMasterEffects={(masterEffects) =>
+                  commitProject((prev) => ({ ...prev, masterEffects }))
+                }
+                onCreateTrackWithEffect={(type, fx) => {
+                  const id = `trk-${Date.now().toString(36)}`;
+                  const count = projectRef.current.tracks.filter((t) => t.type === type).length + 1;
+                  const colorMap: Record<TrackType, string> = {
+                    audio: '#BE3AFC',
+                    midi: '#21ED5C',
+                    drum: '#FB7628',
+                    automation: '#01E4F2',
+                  };
+                  const nameMap: Record<TrackType, string> = {
+                    audio: `Audio ${count}`,
+                    midi: `Synth ${count}`,
+                    drum: `Drums ${count}`,
+                    automation: `Auto ${count}`,
+                  };
+                  const newTrack: Track = {
+                    id,
+                    name: nameMap[type],
+                    type,
+                    color: colorMap[type],
+                    instrument: type === 'drum' ? 'drum-kit' : 'grand-piano',
+                    volume: 1.0,
+                    pan: 0,
+                    mute: false,
+                    solo: false,
+                    armed: type === 'audio',
+                    inputGain: 1.0,
+                    directMonitor: false,
+                    sendReverb: 0,
+                    sendDelay: 0,
+                    busTarget: type === 'drum' ? 'drums' : type === 'audio' ? 'vocals' : 'music',
+                    effects: [fx],
+                    takes: [],
+                    compRegions: [],
+                  };
+                  commitProject((prev) => ({
+                    ...prev,
+                    tracks: [...prev.tracks, newTrack],
+                    selectedTrackId: id,
+                  }));
+                  return { id, name: newTrack.name };
+                }}
+                onNotifyWithUndo={(msg) =>
+                  showToast(msg, {
+                    actionLabel: lang === 'ar' ? 'تراجع' : 'Undo',
+                    onAction: handleUndo,
+                  })
+                }
+                onOpenPlugin={(target, trackId, fxId) =>
+                  setOpenPluginTarget({ target, trackId, fxId })
+                }
+              />
+            )}
+
+            {activeTab === 'mastering' && (
+              <MasteringView
+                project={project}
+                isPlaying={isPlaying}
+                lang={lang}
+                onUpdateMasterVolume={(masterVolume) =>
+                  commitProject((prev) => ({ ...prev, masterVolume }), false)
+                }
+                onUpdateMasterEffects={(masterEffects) =>
+                  commitProject((prev) => ({ ...prev, masterEffects }))
+                }
+                onOpenPlugin={(target, trackId, fxId) =>
+                  setOpenPluginTarget({ target, trackId, fxId })
+                }
+                onOpenExport={() => setModalMode('export')}
+                onApplyAiMasterReport={(report: AIMasterReport) => {
+                  commitProject((prev) => applyAiMasterReportToProject(prev, report));
+                  showToast('AI Mastering chain applied');
+                }}
+              />
+            )}
+
+            {activeTab === 'ai-assistant' && (
+              <AIAssistantView
+                project={project}
+                lang={lang}
+                provider={aiProvider}
+                onOpenAiSettings={() => navigateTo('settings')}
+                canUndo={historyPast.length > 0}
+                canRedo={historyFuture.length > 0}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                tasks={aiTasks}
+                activeTask={activeAiTask}
+                onCancelTask={cancelAiTask}
+                runTask={runAiTask}
+                onApproveProposal={(proposal: AIProposal) => {
+                  commitProject((prev) => applyAiProposalToProject(prev, proposal));
+                  showToast(
+                    lang === 'ar' ? 'تم تطبيق خطة المساعد على المشروع' : 'Proposal applied to session'
+                  );
+                }}
+                onOpenWorkspace={(tab) => navigateTo(tab)}
+              />
+            )}
+
+            {activeTab === 'ai-beatmaker' && (
+              <AIBeatMakerPanel
+                project={project}
+                lang={lang}
+                provider={aiProvider}
+                onOpenAiSettings={() => navigateTo('settings')}
+                isPlaying={isPlaying}
+                onTogglePlay={handleTogglePlay}
+                onUpdateTrack={handleUpdateTrack}
+                onInsertBeatToProject={(beat: GeneratedBeatResult, replacePattern: boolean) => {
+                  commitProject((prev) =>
+                    applyGeneratedBeatToProject(prev, beat, { replaceExistingPattern: replacePattern })
+                  );
+                  showToast(
+                    lang === 'ar'
+                      ? 'تم إدراج البيت في المشروع'
+                      : 'Generated beat inserted into session'
+                  );
+                }}
+                onOpenPianoRoll={() => navigateTo('pianoroll')}
+                onOpenPlaylist={() => navigateTo('playlist')}
+              />
+            )}
+
+            {activeTab === 'ai-audio-tools' && (
+              <AIAudioToolsView
+                audioAssets={audioAssets}
+                bpm={project.bpm}
+                lang={lang}
+                onImportMidiToPianoRoll={(notes: MidiNote[], detectedBpm: number, title: string) => {
+                  commitProject((prev) => {
+                    const midiTrack =
+                      prev.tracks.find((tr) => tr.type === 'midi') ?? prev.tracks[0];
+                    if (!midiTrack) return prev;
+                    const maxBeat = notes.reduce(
+                      (m, n) => Math.max(m, n.startBeat + n.durationBeats),
+                      4
+                    );
+                    const clip: Clip = {
+                      id: `clip-a2m-${Date.now().toString(36)}`,
+                      trackId: midiTrack.id,
+                      name: title,
+                      type: 'midi',
+                      startBeat: 0,
+                      durationBeats: Math.max(4, Math.ceil(maxBeat / 4) * 4),
+                      color: midiTrack.color,
+                      notes,
+                    };
+                    return {
+                      ...prev,
+                      bpm: detectedBpm || prev.bpm,
+                      clips: [...prev.clips, clip],
+                      selectedTrackId: midiTrack.id,
+                      selectedClipId: clip.id,
+                    };
+                  });
+                  navigateTo('pianoroll');
+                }}
+                onSaveStemAssetToPlaylist={(asset, trackName) => {
+                  setAudioAssets((prev) => ({ ...prev, [asset.id]: asset }));
+                  persistAudioAsset(asset).catch(() => {});
+                  audioEngine.loadAudioAsset(asset).catch((err) => {
+                    setStorageError(formatStorageErrorMessage(err, 'Stem buffer load failed'));
+                  });
+                  const newTrackId = `trk-stem-${Date.now().toString(36)}`;
+                  commitProject((prev) => {
+                    const newTrack: Track = {
+                      id: newTrackId,
+                      name: trackName,
                       type: 'audio',
-                      color: '#BE3AFC',
+                      color: '#3697FC',
                       instrument: 'piano',
-                      volume: 1.0,
+                      volume: 0.85,
                       pan: 0,
                       mute: false,
                       solo: false,
-                      armed: true,
-                      inputGain: 1.0,
+                      armed: false,
+                      inputGain: 1,
                       directMonitor: false,
-                      sendReverb: 0,
-                      sendDelay: 0,
-                      busTarget: 'vocals',
+                      sendReverb: 0.12,
+                      sendDelay: 0.05,
+                      busTarget: 'music',
                       effects: [],
                       takes: [],
                       compRegions: [],
                     };
-                    tracks = [...prev.tracks, vocalTrack];
-                  }
-                  return {
-                    ...prev,
-                    tracks: tracks.map((t) =>
-                      t.id !== vocalTrack.id
-                        ? t
-                        : {
-                            ...t,
-                            effects: vp.effects.map((fx) => ({
-                              ...fx,
-                              id: `fx-${fx.type}-${Math.random().toString(36).slice(2, 6)}`,
-                              params: { ...fx.params },
-                            })),
-                          }
-                    ),
-                  };
-                });
-              }}
-              onApplyMasterPreset={(presetId) => {
-                const mp = MASTER_PRESETS.find((p) => p.id === presetId);
-                if (!mp) return;
-                commitProject((prev) => ({
-                  ...prev,
-                  masterEffects: mp.effects.map((fx) => ({
-                    ...fx,
-                    id: `mfx-${fx.type}-${Math.random().toString(36).slice(2, 6)}`,
-                    params: { ...fx.params },
-                  })),
-                }));
-              }}
-              onImportAudioClip={(file) => handleImportAudioFile(file)}
-              onImportMidiFile={handleImportMidiFile}
-            />
-          )}
+                    const clip: Clip = {
+                      id: `clip-stem-${Date.now().toString(36)}`,
+                      trackId: newTrackId,
+                      name: asset.name,
+                      type: 'audio',
+                      startBeat: 0,
+                      durationBeats: Math.max(1, (asset.durationSec * prev.bpm) / 60),
+                      color: '#3697FC',
+                      audioAssetId: asset.id,
+                      waveformPeaks: asset.peaks,
+                    };
+                    return {
+                      ...prev,
+                      tracks: [...prev.tracks, newTrack],
+                      clips: [...prev.clips, clip],
+                      selectedTrackId: newTrackId,
+                      selectedClipId: clip.id,
+                    };
+                  });
+                  showToast(`Added "${trackName}" to Playlist`);
+                }}
+                onApplyDetectedBpm={(bpm) => {
+                  applyDetectedBpm(bpm);
+                }}
+              />
+            )}
 
-          {activeTab === 'instruments' && (
-            <InstrumentsView
-              project={project}
-              lang={lang}
-              onSelectTrack={(trackId) =>
-                commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
-              }
-              onUpdateTrack={handleUpdateTrack}
-              onUpdateInstrumentSettings={handleUpdateInstrumentSettings}
-              onOpenPianoRoll={() => navigateTo('pianoroll')}
-              externalPressedPitches={activeMidiPitches}
-              octave={qwertyOctave}
-              onChangeOctave={setQwertyOctave}
-              onLiveNoteOn={handleLiveInstrumentNoteOn}
-              onLiveNoteOff={handleLiveInstrumentNoteOff}
-              standaloneInstrumentId={standaloneInstrumentId}
-              onChangeStandaloneInstrument={setStandaloneInstrumentId}
-            />
-          )}
-
-          {activeTab === 'effects' && (
-            <EffectsHubView
-              project={project}
-              lang={lang}
-              onSelectTrack={(trackId) =>
-                commitProject((prev) => ({ ...prev, selectedTrackId: trackId }), false)
-              }
-              onUpdateTrack={handleUpdateTrack}
-              onUpdateMasterEffects={(masterEffects) =>
-                commitProject((prev) => ({ ...prev, masterEffects }))
-              }
-              onCreateTrackWithEffect={(type, fx) => {
-                const id = `trk-${Date.now().toString(36)}`;
-                const count = projectRef.current.tracks.filter((t) => t.type === type).length + 1;
-                const colorMap: Record<TrackType, string> = {
-                  audio: '#BE3AFC',
-                  midi: '#21ED5C',
-                  drum: '#FB7628',
-                  automation: '#01E4F2',
-                };
-                const nameMap: Record<TrackType, string> = {
-                  audio: `Audio ${count}`,
-                  midi: `Synth ${count}`,
-                  drum: `Drums ${count}`,
-                  automation: `Auto ${count}`,
-                };
-                const newTrack: Track = {
-                  id,
-                  name: nameMap[type],
-                  type,
-                  color: colorMap[type],
-                  instrument: type === 'drum' ? 'drum-kit' : 'grand-piano',
-                  volume: 1.0,
-                  pan: 0,
-                  mute: false,
-                  solo: false,
-                  armed: type === 'audio',
-                  inputGain: 1.0,
-                  directMonitor: false,
-                  sendReverb: 0,
-                  sendDelay: 0,
-                  busTarget: type === 'drum' ? 'drums' : type === 'audio' ? 'vocals' : 'music',
-                  effects: [fx],
-                  takes: [],
-                  compRegions: [],
-                };
-                commitProject((prev) => ({
-                  ...prev,
-                  tracks: [...prev.tracks, newTrack],
-                  selectedTrackId: id,
-                }));
-                return { id, name: newTrack.name };
-              }}
-              onNotifyWithUndo={(msg) =>
-                showToast(msg, {
-                  actionLabel: lang === 'ar' ? 'تراجع' : 'Undo',
-                  onAction: handleUndo,
-                })
-              }
-              onOpenPlugin={(target, trackId, fxId) =>
-                setOpenPluginTarget({ target, trackId, fxId })
-              }
-            />
-          )}
-
-          {activeTab === 'mastering' && (
-            <MasteringView
-              project={project}
-              isPlaying={isPlaying}
-              lang={lang}
-              onUpdateMasterVolume={(masterVolume) =>
-                commitProject((prev) => ({ ...prev, masterVolume }), false)
-              }
-              onUpdateMasterEffects={(masterEffects) =>
-                commitProject((prev) => ({ ...prev, masterEffects }))
-              }
-              onOpenPlugin={(target, trackId, fxId) =>
-                setOpenPluginTarget({ target, trackId, fxId })
-              }
-              onOpenExport={() => setModalMode('export')}
-              onApplyAiMasterReport={(report: AIMasterReport) => {
-                commitProject((prev) => applyAiMasterReportToProject(prev, report));
-                showToast('AI Mastering chain applied');
-              }}
-            />
-          )}
-
-          {activeTab === 'ai-assistant' && (
-            <AIAssistantView
-              project={project}
-              lang={lang}
-              provider={aiProvider}
-              onOpenAiSettings={() => navigateTo('settings')}
-              canUndo={historyPast.length > 0}
-              canRedo={historyFuture.length > 0}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              tasks={aiTasks}
-              activeTask={activeAiTask}
-              onCancelTask={cancelAiTask}
-              runTask={runAiTask}
-              onApproveProposal={(proposal: AIProposal) => {
-                commitProject((prev) => applyAiProposalToProject(prev, proposal));
-                showToast(lang === 'ar' ? 'تم تطبيق خطة المساعد على المشروع' : 'Proposal applied to session');
-              }}
-              onOpenWorkspace={(tab) => navigateTo(tab)}
-            />
-          )}
-
-          {activeTab === 'ai-beatmaker' && (
-            <AIBeatMakerPanel
-              project={project}
-              lang={lang}
-              provider={aiProvider}
-              onOpenAiSettings={() => navigateTo('settings')}
-              isPlaying={isPlaying}
-              onTogglePlay={handleTogglePlay}
-              onUpdateTrack={handleUpdateTrack}
-              onInsertBeatToProject={(beat: GeneratedBeatResult, replacePattern: boolean) => {
-                commitProject((prev) =>
-                  applyGeneratedBeatToProject(prev, beat, { replaceExistingPattern: replacePattern })
-                );
-                showToast(
-                  lang === 'ar' ? 'تم إدراج البيت في المشروع' : 'Generated beat inserted into session'
-                );
-              }}
-              onOpenPianoRoll={() => navigateTo('pianoroll')}
-              onOpenPlaylist={() => navigateTo('playlist')}
-            />
-          )}
-
-          {activeTab === 'ai-audio-tools' && (
-            <AIAudioToolsView
-              audioAssets={audioAssets}
-              bpm={project.bpm}
-              lang={lang}
-              onImportMidiToPianoRoll={(notes: MidiNote[], detectedBpm: number, title: string) => {
-                commitProject((prev) => {
-                  const midiTrack =
-                    prev.tracks.find((tr) => tr.type === 'midi') ?? prev.tracks[0];
-                  if (!midiTrack) return prev;
-                  const maxBeat = notes.reduce(
-                    (m, n) => Math.max(m, n.startBeat + n.durationBeats),
-                    4
-                  );
-                  const clip: Clip = {
-                    id: `clip-a2m-${Date.now().toString(36)}`,
-                    trackId: midiTrack.id,
-                    name: title,
-                    type: 'midi',
-                    startBeat: 0,
-                    durationBeats: Math.max(4, Math.ceil(maxBeat / 4) * 4),
-                    color: midiTrack.color,
-                    notes,
-                  };
-                  return {
-                    ...prev,
-                    bpm: detectedBpm || prev.bpm,
-                    clips: [...prev.clips, clip],
-                    selectedTrackId: midiTrack.id,
-                    selectedClipId: clip.id,
-                  };
-                });
-                navigateTo('pianoroll');
-              }}
-              onSaveStemAssetToPlaylist={(asset, trackName) => {
-                setAudioAssets((prev) => ({ ...prev, [asset.id]: asset }));
-                persistAudioAsset(asset).catch(() => {
-                  // error state surfaced inside persistAudioAsset
-                });
-                audioEngine.loadAudioAsset(asset).catch((err) => {
-                  setStorageError(formatStorageErrorMessage(err, 'Stem buffer load failed'));
-                });
-                const newTrackId = `trk-stem-${Date.now().toString(36)}`;
-                commitProject((prev) => {
-                  const newTrack: Track = {
-                    id: newTrackId,
-                    name: trackName,
-                    type: 'audio',
-                    color: '#3697FC',
-                    instrument: 'piano',
-                    volume: 0.85,
-                    pan: 0,
-                    mute: false,
-                    solo: false,
-                    armed: false,
-                    inputGain: 1,
-                    directMonitor: false,
-                    sendReverb: 0.12,
-                    sendDelay: 0.05,
-                    busTarget: 'music',
-                    effects: [],
-                    takes: [],
-                    compRegions: [],
-                  };
-                  const clip: Clip = {
-                    id: `clip-stem-${Date.now().toString(36)}`,
-                    trackId: newTrackId,
-                    name: asset.name,
-                    type: 'audio',
-                    startBeat: 0,
-                    durationBeats: Math.max(1, (asset.durationSec * prev.bpm) / 60),
-                    color: '#3697FC',
-                    audioAssetId: asset.id,
-                    waveformPeaks: asset.peaks,
-                  };
-                  return {
-                    ...prev,
-                    tracks: [...prev.tracks, newTrack],
-                    clips: [...prev.clips, clip],
-                    selectedTrackId: newTrackId,
-                    selectedClipId: clip.id,
-                  };
-                });
-                showToast(`Added "${trackName}" to Playlist`);
-              }}
-              onApplyDetectedBpm={(bpm) => {
-                applyDetectedBpm(bpm);
-              }}
-            />
-          )}
-          {activeTab === 'settings' && (
-            <SettingsView
-              project={project}
-              lang={lang}
-              theme={theme}
-              allowPortrait={allowPortrait}
-              landscapeLockError={landscapeLockError}
-              qwertyOctave={qwertyOctave}
-              detectTempoMode={detectTempoMode}
-              onChangeDetectTempoMode={handleChangeDetectTempoMode}
-              onSelectTheme={(nextTheme) => setTheme(nextTheme)}
-              onToggleLang={() => setLang((prev) => (prev === 'en' ? 'ar' : 'en'))}
-              onToggleAllowPortrait={() => setAllowPortrait((v) => !v)}
-              onRequestLandscapeLock={handleRequestLandscapeLock}
-              onUpdateProject={(patch, recordHistory = false) =>
-                commitProject((prev) => ({ ...prev, ...patch }), recordHistory)
-              }
-              onOpenShortcutsHelp={
-                desktopKeyboardEnabled ? () => setShortcutsHelpOpen((v) => !v) : undefined
-              }
-              onOpenProjectsModal={() => setModalMode('projects')}
-            />
-          )}
+            {activeTab === 'settings' && (
+              <SettingsView
+                project={project}
+                lang={lang}
+                theme={theme}
+                allowPortrait={allowPortrait}
+                landscapeLockError={landscapeLockError}
+                qwertyOctave={qwertyOctave}
+                detectTempoMode={detectTempoMode}
+                onChangeDetectTempoMode={handleChangeDetectTempoMode}
+                onSelectTheme={(nextTheme) => setTheme(nextTheme)}
+                onToggleLang={() => setLang((prev) => (prev === 'en' ? 'ar' : 'en'))}
+                onToggleAllowPortrait={() => setAllowPortrait((v) => !v)}
+                onRequestLandscapeLock={handleRequestLandscapeLock}
+                onUpdateProject={(patch, recordHistory = false) =>
+                  commitProject((prev) => ({ ...prev, ...patch }), recordHistory)
+                }
+                onOpenShortcutsHelp={
+                  desktopKeyboardEnabled ? () => setShortcutsHelpOpen((v) => !v) : undefined
+                }
+                onOpenProjectsModal={() => setModalMode('projects')}
+              />
+            )}
           </ScreenErrorBoundary>
         </main>
       </div>
 
-      {/* Portrait Mobile Bottom Bar */}
       {isPortraitMobile && (
         <nav
           aria-label="Mobile Studio Navigation"
@@ -3556,7 +3630,6 @@ export function App() {
         </nav>
       )}
 
-      {/* Portrait Mobile Overflow Drawer */}
       {isPortraitMobile && portraitMoreOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-end"
@@ -3626,7 +3699,6 @@ export function App() {
         </div>
       )}
 
-      {/* Non-destructive Portrait Rotation Hint Overlay */}
       {showLandscapeGate && (
         <div
           data-testid="landscape-gate-overlay"
@@ -3678,7 +3750,6 @@ export function App() {
         </div>
       )}
 
-      {/* Projects & Export Modal */}
       {modalMode && (
         <ProjectsAndExportModal
           mode={modalMode}
@@ -3689,9 +3760,7 @@ export function App() {
           onRenameProject={(name) => commitProject((prev) => ({ ...prev, name }), false)}
           onSaveProjectNow={async () => {
             const pending = Array.from(pendingAssetSavesRef.current.values());
-            if (pending.length > 0) {
-              await Promise.all(pending);
-            }
+            if (pending.length > 0) await Promise.all(pending);
             const cur = projectRef.current;
             const refIds = collectReferencedAudioAssetIds(cur);
             if (refIds.length > 0) {
@@ -3703,7 +3772,9 @@ export function App() {
                   if (
                     candidate &&
                     ((candidate.encodedBytes && candidate.encodedBytes.byteLength > 0) ||
-                      (candidate.channels && candidate.channels.length > 0 && candidate.channels[0].length > 0))
+                      (candidate.channels &&
+                        candidate.channels.length > 0 &&
+                        candidate.channels[0].length > 0))
                   ) {
                     await persistAudioAsset(candidate);
                   }
@@ -3758,39 +3829,38 @@ export function App() {
         />
       )}
 
-      {/* Playlist Compact Mixer Dynamic Insert Rack Drawer */}
-      {playlistFxRackTrackId && (() => {
-        const rackTrack = project.tracks.find((tr) => tr.id === playlistFxRackTrackId);
-        if (!rackTrack) return null;
-        return (
-          <InsertRackDrawer
-            target={{
-              kind: 'track',
-              id: rackTrack.id,
-              label: rackTrack.name,
-              accentColor: rackTrack.color,
-            }}
-            effects={rackTrack.effects}
-            lang={lang}
-            onUpdateEffects={(nextEffects) =>
-              handleUpdateTrack(rackTrack.id, { effects: nextEffects })
-            }
-            onOpenPlugin={(fxId) => {
-              setPlaylistFxRackTrackId(null);
-              setOpenPluginTarget({ target: 'track', trackId: rackTrack.id, fxId });
-            }}
-            onNotifyWithUndo={(msg) =>
-              showToast(msg, {
-                actionLabel: lang === 'ar' ? 'تراجع' : 'Undo',
-                onAction: handleUndo,
-              })
-            }
-            onClose={() => setPlaylistFxRackTrackId(null)}
-          />
-        );
-      })()}
+      {playlistFxRackTrackId &&
+        (() => {
+          const rackTrack = project.tracks.find((tr) => tr.id === playlistFxRackTrackId);
+          if (!rackTrack) return null;
+          return (
+            <InsertRackDrawer
+              target={{
+                kind: 'track',
+                id: rackTrack.id,
+                label: rackTrack.name,
+                accentColor: rackTrack.color,
+              }}
+              effects={rackTrack.effects}
+              lang={lang}
+              onUpdateEffects={(nextEffects) =>
+                handleUpdateTrack(rackTrack.id, { effects: nextEffects })
+              }
+              onOpenPlugin={(fxId) => {
+                setPlaylistFxRackTrackId(null);
+                setOpenPluginTarget({ target: 'track', trackId: rackTrack.id, fxId });
+              }}
+              onNotifyWithUndo={(msg) =>
+                showToast(msg, {
+                  actionLabel: lang === 'ar' ? 'تراجع' : 'Undo',
+                  onAction: handleUndo,
+                })
+              }
+              onClose={() => setPlaylistFxRackTrackId(null)}
+            />
+          );
+        })()}
 
-      {/* Interactive Plugin Window */}
       {resolvedPlugin && (
         <EffectPluginWindow
           effect={resolvedPlugin.fx}
@@ -3826,7 +3896,6 @@ export function App() {
         />
       )}
 
-      {/* Desktop Keyboard Shortcuts & QWERTY Piano Guide Modal */}
       {shortcutsHelpOpen && (
         <KeyboardShortcutsModal
           lang={lang}
