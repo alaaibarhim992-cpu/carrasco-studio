@@ -141,14 +141,43 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
 }) => {
   const t = UI_TEXT[lang];
   const midiTracks = project.tracks.filter((tr) => tr.type === 'midi');
-  const activeTrack =
-    midiTracks.find((tr) => tr.id === project.selectedTrackId) ?? midiTracks[0] ?? project.tracks[0];
+  const rackTracks = midiTracks.length > 0 ? midiTracks : project.tracks;
 
-  const trackClips = project.clips.filter(
-    (c) => c.trackId === activeTrack?.id && c.type === 'midi'
+  const selectedClipCandidate = useMemo(
+    () =>
+      project.clips.find(
+        (c) =>
+          c.id === project.selectedClipId &&
+          (c.type === 'midi' || (c.notes && c.notes.length > 0))
+      ),
+    [project.clips, project.selectedClipId]
   );
+
+  const activeTrack =
+    project.tracks.find((tr) => tr.id === project.selectedTrackId) ??
+    (selectedClipCandidate
+      ? project.tracks.find((tr) => tr.id === selectedClipCandidate.trackId)
+      : undefined) ??
+    midiTracks[0] ??
+    project.tracks[0];
+
+  const trackClips = useMemo(
+    () =>
+      project.clips.filter(
+        (c) =>
+          c.trackId === activeTrack?.id &&
+          (c.type === 'midi' || (c.notes && c.notes.length > 0))
+      ),
+    [project.clips, activeTrack?.id]
+  );
+
   const activeClip: Clip | undefined =
-    trackClips.find((c) => c.id === project.selectedClipId) ?? trackClips[0];
+    (selectedClipCandidate && selectedClipCandidate.trackId === activeTrack?.id
+      ? selectedClipCandidate
+      : undefined) ??
+    trackClips.find((c) => c.id === project.selectedClipId) ??
+    trackClips[0] ??
+    selectedClipCandidate;
 
   const viewport = useViewportOrientation();
   const [tool, setTool] = useState<PianoRollTool>('draw');
@@ -191,8 +220,11 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
   const prevDesktopRackRef = useRef<boolean>(viewport.width >= 900);
   const keySlideActiveRef = useRef(false);
 
+  useEffect(() => {
+    setSelectedNoteIds(new Set());
+  }, [activeClip?.id]);
+
   const { isMultiTouchActive, ...pinchDomHandlers } = useMultiTouchZoom((_factor, _cx, _cy, full) => {
-    // Cancel any accidental single-finger draw/marquee that started just before 2nd finger arrived
     gridInteractionRef.current = null;
     noteDragRef.current = null;
     setMarqueeBox(null);
@@ -250,7 +282,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     };
   }, []);
 
-  // Recompute container bounds via ResizeObserver whenever screen rotates or drawers toggle
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -269,7 +300,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     return () => ro.disconnect();
   }, [activeClip?.id, showTrackRack, showParameters, showVelocityLane]);
 
-  // Adapt rack, velocity lane, & row height smoothly on orientation changes without losing state
   useEffect(() => {
     const isDesktopWide = viewport.width >= 900;
     if (prevDesktopRackRef.current !== isDesktopWide) {
@@ -309,7 +339,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
   );
   const selectedNote = notes.find((n) => n.id === primarySelectedId) ?? null;
 
-  // Auto-scroll vertically to median note pitch on mount, clip switch, or rotation
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el || !activeClip) return;
@@ -330,7 +359,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     });
   }, [activeClip, rowHeight, viewport.orientation, containerSize.height]);
 
-  // Keep velocity lane horizontal translation synced cleanly with grid scroll
   useEffect(() => {
     const sc = scrollContainerRef.current;
     if (sc && velInnerRef.current) {
@@ -433,7 +461,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
       return;
     }
 
-    // Draw mode: 1-finger or mouse directly places note and stretches horizontally on drag
     if (existing) {
       onUpdateClipNotes(
         activeClip.id,
@@ -713,13 +740,11 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
       data-testid="pianoroll-view"
       data-orientation={viewport.orientation}
     >
-      {/* Slim 36px Reference Toolbar (Image 6 Tool Order: Select, Draw, Split, Erase + Grid + Musical Controls + Parameters) */}
       <div
         data-testid="pianoroll-toolbar"
         className="h-[36px] shrink-0 px-2 border-b border-[var(--studio-border)] bg-[var(--studio-surface)] flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar"
       >
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Collapsible Track Rack Toggle */}
           <button
             type="button"
             onClick={() => setShowTrackRack((v) => !v)}
@@ -736,7 +761,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             <span className="hidden xl:inline">Rack</span>
           </button>
 
-          {/* 4-Tool Palette strictly matching Reference Image 6 order: Select, Draw, Split, Erase */}
           <div
             role="group"
             aria-label="Piano Roll Editing Tools"
@@ -800,7 +824,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             </button>
           </div>
 
-          {/* Grid Subdivision Selector (Image 6 Grid 1/4...) */}
           <label className="flex items-center gap-1 text-[11px] text-[var(--studio-text-muted)] shrink-0">
             <span className="hidden sm:inline font-medium">Grid</span>
             <select
@@ -826,7 +849,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             </select>
           </label>
 
-          {/* Scale / Maqam Quick Selector */}
           <select
             aria-label="Scale or Maqam"
             value={scaleId}
@@ -840,7 +862,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             ))}
           </select>
 
-          {/* Chord Selector */}
           <select
             aria-label="Chord mode"
             value={chordType}
@@ -857,7 +878,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             <option value="dim">Dim</option>
           </select>
 
-          {/* Quantize & Humanize */}
           <button
             type="button"
             onClick={() => activeClip && onUpdateClipNotes(activeClip.id, quantizeNotes(notes, project.quantize))}
@@ -885,7 +905,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {/* Undo & Redo */}
           <button
             type="button"
             onClick={onUndo}
@@ -907,7 +926,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             <Redo2 className="w-3.5 h-3.5" />
           </button>
 
-          {/* Velocity Lane Toggle */}
           <button
             type="button"
             onClick={() => setShowVelocityLane((v) => !v)}
@@ -923,7 +941,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             Vel
           </button>
 
-          {/* Zoom - / + */}
           <button
             type="button"
             onClick={() => setPxPerBeat((z) => Math.max(56, z - 18))}
@@ -941,7 +958,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
 
-          {/* Fullscreen Toggle */}
           <button
             type="button"
             onClick={() => setIsFullscreen((f) => !f)}
@@ -956,7 +972,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
 
-          {/* Parameters Right Drawer Toggle (Image 6 rightmost icon) */}
           <button
             type="button"
             onClick={() => setShowParameters((v) => !v)}
@@ -975,10 +990,8 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
         </div>
       </div>
 
-      {/* Main Workspace: Collapsible Left Track Rack + Single-Scroll Piano Roll Canvas + Collapsible Right Parameters Drawer */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        {/* Left Collapsible TRACK RACK (Image 5 layout: Color stripe, Note count, M/S, Horizontal Violet Volume Slider + dB) */}
-        {showTrackRack && midiTracks.length > 0 && (
+        {showTrackRack && rackTracks.length > 0 && (
           <aside
             data-testid="pianoroll-track-rack"
             aria-label="Track Rack"
@@ -993,7 +1006,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                 TRACK RACK
               </span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-teal-text)]">
-                {midiTracks.length} Tracks
+                {rackTracks.length} Tracks
               </span>
             </div>
 
@@ -1002,10 +1015,14 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               <span>Volume</span>
             </div>
 
-            {midiTracks.map((tr) => {
+            {rackTracks.map((tr) => {
               const isCur = tr.id === activeTrack?.id;
               const trNotesCount = project.clips
-                .filter((c) => c.trackId === tr.id && c.type === 'midi')
+                .filter(
+                  (c) =>
+                    c.trackId === tr.id &&
+                    (c.type === 'midi' || (c.notes && c.notes.length > 0))
+                )
                 .reduce((acc, c) => acc + (c.notes?.length ?? 0), 0);
               return (
                 <div
@@ -1038,7 +1055,9 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       onClick={() => onUpdateTrack(tr.id, { mute: !tr.mute })}
                       aria-label={`Mute ${tr.name}`}
                       className={`w-6 h-5 rounded text-[9px] font-bold flex items-center justify-center shrink-0 ${
-                        tr.mute ? 'bg-[var(--studio-meter-warn)] text-[var(--inst-key-white-text)]' : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
+                        tr.mute
+                          ? 'bg-[var(--studio-meter-warn)] text-[var(--inst-key-white-text)]'
+                          : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
                       }`}
                     >
                       {tr.mute ? <VolumeX className="w-2.5 h-2.5" /> : 'M'}
@@ -1048,7 +1067,9 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       onClick={() => onUpdateTrack(tr.id, { solo: !tr.solo })}
                       aria-label={`Solo ${tr.name}`}
                       className={`w-6 h-5 rounded text-[9px] font-bold flex items-center justify-center shrink-0 ${
-                        tr.solo ? 'bg-[var(--studio-secondary)] text-white' : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
+                        tr.solo
+                          ? 'bg-[var(--studio-secondary)] text-white'
+                          : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
                       }`}
                     >
                       S
@@ -1063,7 +1084,10 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       onChange={(e) => onUpdateTrack(tr.id, { volume: Number(e.target.value) })}
                       className="studio-slider flex-1 min-w-0"
                     />
-                    <span dir="ltr" className="font-mono text-[9px] text-[var(--studio-text-secondary)] tabular-nums shrink-0 w-10 text-right">
+                    <span
+                      dir="ltr"
+                      className="font-mono text-[9px] text-[var(--studio-text-secondary)] tabular-nums shrink-0 w-10 text-right"
+                    >
                       {volumeToDbLabel(tr.volume)}
                     </span>
                   </div>
@@ -1073,7 +1097,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
           </aside>
         )}
 
-        {/* Center Editor Canvas: Single Scroll Container + Non-Scrolling Velocity Lane Underneath */}
         {!activeClip ? (
           <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center gap-3">
             <Music2 className="w-10 h-10 text-[var(--studio-text-muted)]" />
@@ -1093,7 +1116,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
           </div>
         ) : (
           <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-            {/* ONLY Scroll Container in Piano Roll Workspace */}
             <div
               ref={scrollContainerRef}
               onScroll={handleGridScroll}
@@ -1102,7 +1124,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               data-testid="pianoroll-scroll-container"
             >
               <div className="min-w-full w-max flex flex-col">
-                {/* Sticky Measure & Beat Ruler (Images 5 & 6) */}
                 <div className="sticky top-0 z-30 flex bg-[var(--studio-surface)] border-b border-[var(--studio-border)]">
                   <div
                     style={{ width: `${KEY_COL_WIDTH}px` }}
@@ -1150,22 +1171,18 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                         </div>
                       );
                     })}
-                    {activeClip && (
-                      <PianoRollPlayheadLine
-                        isPlaying={isPlaying}
-                        clipStartBeat={activeClip.startBeat}
-                        totalBeats={totalBeats}
-                        pxPerBeat={pxPerBeat}
-                        fallbackBeat={currentBeat}
-                        showFlag
-                      />
-                    )}
+                    <PianoRollPlayheadLine
+                      isPlaying={isPlaying}
+                      clipStartBeat={activeClip.startBeat}
+                      totalBeats={totalBeats}
+                      pxPerBeat={pxPerBeat}
+                      fallbackBeat={currentBeat}
+                      showFlag
+                    />
                   </div>
                 </div>
 
-                {/* Sticky Left Piano Keyboard (56px) + Main MIDI Grid */}
                 <div className="flex min-w-full w-max">
-                  {/* Vertical Playable Piano Keyboard (56px wide, sticky left, lavender C key tint) */}
                   <div
                     style={{ width: `${KEY_COL_WIDTH}px` }}
                     className="shrink-0 sticky left-0 z-20 bg-[var(--studio-surface)] border-r border-[var(--studio-border)] select-none"
@@ -1222,7 +1239,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                     })}
                   </div>
 
-                  {/* Interactive MIDI Note Matrix (1-finger Draw/Select/Split/Erase, 2-finger Pan/Zoom) */}
                   <div
                     onPointerDown={handleGridPointerDown}
                     onPointerMove={handleGridPointerMove}
@@ -1241,7 +1257,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                     }}
                     data-testid="pianoroll-grid"
                   >
-                    {/* Horizontal Rows with Alternating Shading & Scale Highlighting */}
                     {pitches.map((p, rIdx) => {
                       const inScale = highlightScale && isMidiInScale(p, scaleRoot, scaleId);
                       const isSharp = NOTE_NAMES[p % 12].includes('#');
@@ -1268,7 +1283,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       );
                     })}
 
-                    {/* Vertical Measure, Beat, and Subdivision Lines */}
                     {Array.from({ length: totalCols }, (_, cIdx) => {
                       const isBar = cIdx % (4 * beatsPerBar) === 0;
                       const isBeat = cIdx % 4 === 0;
@@ -1287,7 +1301,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       );
                     })}
 
-                    {/* Extended Region Past Clip End */}
                     {gridWidthPx > totalBeats * pxPerBeat && (
                       <div
                         className="absolute top-0 bottom-0 right-0 bg-[var(--studio-well-bg)]/60 border-l border-[var(--studio-violet)]/45 pointer-events-none"
@@ -1295,7 +1308,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       />
                     )}
 
-                    {/* MIDI Notes: 4px radius, violet fill with velocity brightness, internal note name, left + right handles */}
                     {notes.map((note) => {
                       const rowIdx = MAX_PITCH - note.pitch;
                       if (rowIdx < 0 || rowIdx >= pitches.length) return null;
@@ -1342,7 +1354,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                               : 'cursor-grab active:cursor-grabbing border-[var(--studio-accent-ring)]/70 text-white'
                           }`}
                         >
-                          {/* Left Trim Handle */}
                           <div
                             onPointerDown={(e) => startNoteDrag(e, note, 'resize-left')}
                             onPointerMove={moveNoteDrag}
@@ -1362,7 +1373,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                             </span>
                           )}
 
-                          {/* Right Resize Handle */}
                           <div
                             onPointerDown={(e) => startNoteDrag(e, note, 'resize-right')}
                             onPointerMove={moveNoteDrag}
@@ -1375,7 +1385,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       );
                     })}
 
-                    {/* Marquee Box-Select Overlay */}
                     {marqueeBox && (
                       <div
                         className="absolute border border-[var(--studio-teal)] bg-[var(--studio-teal-tint)] pointer-events-none z-30"
@@ -1388,22 +1397,18 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                       />
                     )}
 
-                    {/* Live Playhead */}
-                    {activeClip && (
-                      <PianoRollPlayheadLine
-                        isPlaying={isPlaying}
-                        clipStartBeat={activeClip.startBeat}
-                        totalBeats={totalBeats}
-                        pxPerBeat={pxPerBeat}
-                        fallbackBeat={currentBeat}
-                      />
-                    )}
+                    <PianoRollPlayheadLine
+                      isPlaying={isPlaying}
+                      clipStartBeat={activeClip.startBeat}
+                      totalBeats={totalBeats}
+                      pxPerBeat={pxPerBeat}
+                      fallbackBeat={currentBeat}
+                    />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Synchronized 56px Velocity Bar Lane (overflow-hidden, synced transform — Zero Scroll-Inside-Scroll) */}
             {showVelocityLane && (
               <div
                 style={{ height: `${VELOCITY_LANE_HEIGHT}px` }}
@@ -1423,7 +1428,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                     className="relative h-full will-change-transform"
                     style={{ width: `${gridWidthPx}px` }}
                   >
-                    {/* Subtle beat vertical lines */}
                     {Array.from({ length: Math.ceil(displayBeats) }, (_, bIdx) => (
                       <div
                         key={bIdx}
@@ -1451,7 +1455,9 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                         >
                           <div
                             className={`w-full rounded-t-[2px] transition-colors ${
-                              isSel ? 'bg-[var(--studio-teal)]' : 'bg-[var(--studio-violet)] hover:bg-[var(--studio-violet-light)]'
+                              isSel
+                                ? 'bg-[var(--studio-teal)]'
+                                : 'bg-[var(--studio-violet)] hover:bg-[var(--studio-violet-light)]'
                             }`}
                             style={{ height: `${pct}%` }}
                           />
@@ -1465,7 +1471,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
           </div>
         )}
 
-        {/* Collapsible Right Parameters Drawer (Image 6 right panel recolored, closed by default) */}
         {showParameters && (
           <aside
             data-testid="pianoroll-parameters-drawer"
@@ -1491,7 +1496,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               </button>
             </div>
 
-            {/* Pitch & Scale Mode (Image 6 top block) */}
             <div className="studio-well p-2.5 space-y-2">
               <div className="text-[11px] font-semibold text-[var(--studio-text)]">Pitch &amp; Scale</div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1558,7 +1562,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               )}
             </div>
 
-            {/* Snap, Grid & Row Scale */}
             <div className="studio-well p-2.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-[var(--studio-text)]">Grid &amp; Snap</span>
@@ -1608,7 +1611,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               </div>
             </div>
 
-            {/* Track Output: Volume (dB) & Pan (Image 6 Main Voice block) */}
             {activeTrack && (
               <div className="studio-well p-2.5 space-y-2.5">
                 <div className="text-[11px] font-semibold text-[var(--studio-text)]">
@@ -1663,7 +1665,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               </div>
             )}
 
-            {/* Track, Instrument & Clip Management */}
             <div className="studio-well p-2.5 space-y-2">
               <div className="text-[11px] font-semibold text-[var(--studio-text)]">Track &amp; Clip</div>
               <select
@@ -1672,7 +1673,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                 onChange={(e) => onSelectTrack(e.target.value)}
                 className="w-full h-8 rounded-[8px] bg-[var(--studio-surface)] border border-[var(--studio-border)] px-2 text-xs text-[var(--studio-text-strong)]"
               >
-                {midiTracks.map((tr) => (
+                {rackTracks.map((tr) => (
                   <option key={tr.id} value={tr.id}>
                     {tr.name}
                   </option>
@@ -1750,7 +1751,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               )}
             </div>
 
-            {/* Selected Note(s) Inspector */}
             {selectedNote && activeClip && (
               <div className="studio-well p-2.5 space-y-2 border-[var(--studio-teal)]/45">
                 <div className="flex items-center justify-between text-[11px] font-mono text-[var(--studio-teal-text)]">
@@ -1799,7 +1799,6 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
               </div>
             )}
 
-            {/* AI Theory & Maqam Tools inside Parameters Drawer so Grid keeps >= 12 rows */}
             {activeClip && (
               <AIPianoRollTheoryBar
                 notes={notes}
