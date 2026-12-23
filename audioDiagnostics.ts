@@ -243,7 +243,29 @@ class AudioDiagnosticsCollector {
   };
 
   constructor() {
+    this.ensureMaps();
     this.attachLongTaskObserver();
+  }
+
+  private ensureMaps(): void {
+    if (!(this.contextStates instanceof Map)) {
+      this.contextStates = new Map<number, AudioContextState>();
+    }
+    if (!(this.ctxIdMap instanceof WeakMap)) {
+      this.ctxIdMap = new WeakMap<BaseAudioContext, number>();
+    }
+    if (!(this.activeSchedulerLoops instanceof Set)) {
+      this.activeSchedulerLoops = new Set<string>();
+    }
+    if (!(this.seenTimeKeys instanceof Map)) {
+      this.seenTimeKeys = new Map<string, DuplicateEventSample>();
+    }
+    if (!(this.seenBeatKeys instanceof Map)) {
+      this.seenBeatKeys = new Map<string, number>();
+    }
+    if (!(this.audioAssetEntries instanceof Map)) {
+      this.audioAssetEntries = new Map<string, AudioAssetDiagnosticEntry>();
+    }
   }
 
   public isEnabled(): boolean {
@@ -283,6 +305,7 @@ class AudioDiagnosticsCollector {
   }
 
   private pushEvent(kind: AudioDiagnosticEventKind, detail: string, screenOverride?: string): void {
+    if (!Array.isArray(this.recentEvents)) this.recentEvents = [];
     this.recentEvents.push({
       ts: Date.now(),
       kind,
@@ -296,6 +319,7 @@ class AudioDiagnosticsCollector {
 
   public recordEngineCreated(engineId: string): void {
     this.activeEngineId = engineId;
+    if (!Array.isArray(this.engineIdsList)) this.engineIdsList = [];
     if (!this.engineIdsList.includes(engineId)) {
       this.engineIdsList.push(engineId);
     }
@@ -325,6 +349,7 @@ class AudioDiagnosticsCollector {
   }
 
   public resetCounters(keepContextMeta = true): void {
+    this.ensureMaps();
     this.schedulerRestarts = 0;
     this.graphFullRebuilds = 0;
     this.graphIncrementalSyncs = 0;
@@ -360,6 +385,7 @@ class AudioDiagnosticsCollector {
   }
 
   public recordContextCreated(ctx: AudioContext, latencyHint = 'default'): void {
+    this.ensureMaps();
     let id = this.ctxIdMap.get(ctx);
     if (!id) {
       id = this.nextCtxId++;
@@ -377,6 +403,7 @@ class AudioDiagnosticsCollector {
       this.contextState = 'none';
       return;
     }
+    this.ensureMaps();
     const id = this.ctxIdMap.get(ctx);
     if (id) {
       this.contextStates.set(id, ctx.state);
@@ -396,6 +423,7 @@ class AudioDiagnosticsCollector {
   }
 
   public recordSchedulerLoopStart(loopId: string): void {
+    this.ensureMaps();
     this.activeSchedulerLoops.add(loopId);
     this.schedulerRestarts++;
     this.lastTickPerfMs = 0;
@@ -409,6 +437,7 @@ class AudioDiagnosticsCollector {
   }
 
   public recordSchedulerLoopStop(loopId: string): void {
+    this.ensureMaps();
     this.activeSchedulerLoops.delete(loopId);
     this.lastTickPerfMs = 0;
     this.pushAction({
@@ -449,6 +478,7 @@ class AudioDiagnosticsCollector {
   }
 
   private pushAction(entry: AudioDiagnosticActionEntry): void {
+    if (!Array.isArray(this.recentActions)) this.recentActions = [];
     this.recentActions.push(entry);
     if (this.recentActions.length > 60) {
       this.recentActions.shift();
@@ -465,9 +495,9 @@ class AudioDiagnosticsCollector {
     iteration?: number;
     epoch?: number;
   }): void {
+    this.ensureMaps();
     this.scheduledEventsTotal++;
 
-    // Bucket time at 15ms resolution to catch multiple notes landing simultaneously on the exact same event
     const timeBucket = Math.round(params.whenSec * 67);
     const timeKey = `${params.kind}|${params.trackId}|${params.clipId}|${params.itemKey}|t=${timeBucket}`;
     const beatKey = `${params.kind}|${params.trackId}|${params.clipId}|${params.itemKey}|e=${params.epoch ?? 0}|i=${params.iteration ?? 0}|b=${Math.round(params.beat * 1000)}`;
@@ -574,6 +604,7 @@ class AudioDiagnosticsCollector {
     id: string,
     patch: Partial<AudioAssetDiagnosticEntry>
   ): void {
+    this.ensureMaps();
     const prev = this.audioAssetEntries.get(id) ?? {
       id,
       fileName: 'unknown',
@@ -587,6 +618,7 @@ class AudioDiagnosticsCollector {
   }
 
   public recordAssetEvent(kind: string, assetId: string, detail: string): void {
+    if (!Array.isArray(this.assetEvents)) this.assetEvents = [];
     this.assetEvents.push({ ts: Date.now(), kind, assetId, detail });
     if (this.assetEvents.length > 30) {
       this.assetEvents.splice(0, this.assetEvents.length - 30);
@@ -604,6 +636,7 @@ class AudioDiagnosticsCollector {
   }
 
   public recordAiRequest(entry: AIRequestLogEntry): void {
+    if (!Array.isArray(this.aiRequests)) this.aiRequests = [];
     this.aiRequests.push({
       id: entry.id,
       ts: entry.ts,
@@ -627,6 +660,7 @@ class AudioDiagnosticsCollector {
   }
 
   public getSnapshot(activeLiveVoices = 0): AudioDiagnosticsSnapshot {
+    this.ensureMaps();
     const sorted = [...this.tickDeltasMs].sort((a, b) => a - b);
     const avg =
       sorted.length > 0 ? sorted.reduce((acc, v) => acc + v, 0) / sorted.length : 0;
