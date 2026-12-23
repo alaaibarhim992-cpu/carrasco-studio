@@ -102,9 +102,10 @@ const AudioWaveformCanvas: React.FC<{
       ctx.clearRect(0, 0, cssW, cssH);
 
       const midY = cssH / 2;
-      const halfH = Math.max(4, (cssH - 4) / 2);
+      const halfH = Math.max(5, (cssH - 2) / 2);
 
       ctx.strokeStyle = palette.canvasGrid;
+      ctx.globalAlpha = 0.35;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, midY);
@@ -119,14 +120,14 @@ const AudioWaveformCanvas: React.FC<{
           cssW
         );
         ctx.fillStyle = color;
-        ctx.globalAlpha = 0.88;
+        ctx.globalAlpha = 0.96;
         for (let x = 0; x < cssW; x++) {
           const mn = Math.max(-1, Math.min(0, mins[x]));
           const mx = Math.min(1, Math.max(0, maxs[x]));
           const topY = midY - mx * halfH;
           const botY = midY - mn * halfH;
-          const h = Math.max(1.2, botY - topY);
-          ctx.fillRect(x, topY, 1, h);
+          const h = Math.max(2, botY - topY);
+          ctx.fillRect(x, topY, 1.2, h);
         }
       }
       ctx.restore();
@@ -239,16 +240,16 @@ const PlaylistLiveRecordingClip: React.FC<PlaylistLiveRecordingClipProps> = Reac
     return (
       <div
         data-testid="playlist-live-recording-clip"
-        className="absolute top-1.5 bottom-1.5 rounded-lg overflow-hidden border border-[var(--studio-rec)] bg-[var(--studio-rec)]/20 z-10 pointer-events-none"
+        className="absolute top-1 bottom-1 rounded-lg overflow-hidden border border-[var(--studio-rec)] bg-[var(--studio-rec)]/20 z-10 pointer-events-none"
         style={{
           left: `${Math.min(recStartBeat, liveBeat) * pxPerBeat}px`,
           width: `${Math.max(40, Math.abs(liveBeat - recStartBeat) * pxPerBeat)}px`,
         }}
       >
-        <div className="h-5 px-2 flex items-center justify-between text-[10px] font-bold text-[var(--studio-accent-contrast)] bg-[var(--studio-rec)]">
+        <div className="h-4 px-2 flex items-center justify-between text-[10px] font-bold text-[var(--studio-accent-contrast)] bg-[var(--studio-rec)]">
           <span className="truncate">● REC {trackName}</span>
         </div>
-        <div className="h-[calc(100%-20px)] w-full px-0.5 py-0.5">
+        <div className="h-[calc(100%-16px)] w-full px-0.5 py-0.5">
           <LiveRecordingWaveformCanvas peaks={peaks} />
         </div>
       </div>
@@ -478,9 +479,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   }, []);
 
   const trackHeaderClass = viewport.isCompactLandscape
-    ? 'w-[144px]'
-    : 'w-[144px] sm:w-[200px]';
-  const trackHeaderWidthPx = viewport.isCompactLandscape || viewport.width < 640 ? 144 : 200;
+    ? 'w-[140px]'
+    : 'w-[140px] sm:w-[196px]';
+  const trackHeaderWidthPx = viewport.isCompactLandscape || viewport.width < 640 ? 140 : 196;
 
   const lastAutoScrollKeyRef = useRef<string>('');
   useEffect(() => {
@@ -495,7 +496,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       if (!container || !rowEl || container.clientHeight <= 0) return;
 
       lastAutoScrollKeyRef.current = key;
-      const stickyHeaderH = viewport.isCompactLandscape ? 30 : 38;
+      const stickyHeaderH = viewport.isCompactLandscape ? 28 : 34;
       const scRect = container.getBoundingClientRect();
       const rowRect = rowEl.getBoundingClientRect();
       const rowTop = rowRect.top - scRect.top + container.scrollTop;
@@ -683,7 +684,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           return;
         }
       } catch {
-        // Fallback to standard file picker if desktop dialog fails or is dismissed
+        // Fallback to standard file picker
       }
     }
 
@@ -955,18 +956,15 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         </div>
       )}
 
-      <div
-        className={`shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-surface)] ${
-          viewport.isCompactLandscape ? 'px-2.5 py-1 space-y-1' : 'px-3 py-1.5 space-y-1.5'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
+      {/* شريط علوي واحد مضغوط: Playlist + MIDI + Automation + Import + Expand في نفس الصف */}
+      <div className="shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-surface)] px-2.5 py-1 space-y-1">
+        <div className="flex items-center justify-between gap-1.5 overflow-x-auto studio-scroll">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setToolbarExpanded((v) => !v)}
               aria-label="Toggle playlist toolbar"
-              className="h-8 px-2 rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)] flex items-center gap-1 text-xs touch-hit-44"
+              className="h-7 px-2 rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)] flex items-center gap-1 text-xs"
             >
               {toolbarExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">{t.playlist}</span>
@@ -976,36 +974,19 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               type="button"
               data-testid="playlist-add-midi-btn"
               onClick={() => onAddTrack('midi')}
-              className="flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-md studio-btn-primary text-xs font-medium whitespace-nowrap touch-hit-44"
+              className="flex items-center gap-1 h-7 px-2.5 rounded-md studio-btn-primary text-xs font-medium whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>MIDI</span>
             </button>
-            <button
-              type="button"
-              data-testid="playlist-add-audio-btn"
-              onClick={() => onAddTrack('audio')}
-              className="flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-medium text-[var(--studio-text)] whitespace-nowrap touch-hit-44"
-            >
-              <Mic className="w-3.5 h-3.5 text-[var(--studio-rec-text)]" />
-              <span>Audio</span>
-            </button>
-            <button
-              type="button"
-              data-testid="playlist-add-drum-btn"
-              onClick={() => onAddTrack('drum')}
-              className="flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-medium text-[var(--studio-text)] whitespace-nowrap touch-hit-44"
-            >
-              <Drum className="w-3.5 h-3.5 text-[var(--studio-violet-light)]" />
-              <span>{lang === 'ar' ? 'درامز' : 'Drums'}</span>
-            </button>
+
             <button
               type="button"
               onClick={() => onAddTrack('automation')}
-              className="flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-medium text-[var(--studio-text)] whitespace-nowrap touch-hit-44"
+              className="flex items-center gap-1 h-7 px-2.5 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-medium text-[var(--studio-text)] whitespace-nowrap"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--studio-teal-text)]" />
-              <span className="hidden sm:inline">Automation</span>
+              <span>Automation</span>
             </button>
 
             {onImportAudioFile && (
@@ -1013,7 +994,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                 type="button"
                 data-testid="playlist-import-btn"
                 onClick={handleTriggerImport}
-                className="flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-md bg-[var(--studio-teal-tint)] hover:opacity-90 border border-[var(--studio-teal-border)] text-xs font-semibold text-[var(--studio-teal-text)] whitespace-nowrap touch-hit-44"
+                className="flex items-center gap-1 h-7 px-2.5 rounded-md bg-[var(--studio-teal-tint)] hover:opacity-90 border border-[var(--studio-teal-border)] text-xs font-semibold text-[var(--studio-teal-text)] whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'استيراد' : 'Import'}</span>
@@ -1021,21 +1002,21 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 shrink-0">
             {viewport.width >= 1024 && !viewport.isCompactLandscape && (
               <button
                 type="button"
                 data-testid="toggle-playlist-mixer-strip"
                 onClick={() => setShowCompactMixer((v) => !v)}
                 aria-pressed={showCompactMixer}
-                className={`h-8 px-2.5 rounded-md text-xs font-medium flex items-center gap-1 whitespace-nowrap border transition-colors ${
+                className={`h-7 px-2 rounded-md text-xs font-medium flex items-center gap-1 whitespace-nowrap border ${
                   showCompactMixer
                     ? 'bg-[var(--studio-violet-tint)] text-[var(--studio-violet-light)] border-[var(--studio-accent-border)]'
                     : 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
                 }`}
               >
                 <Sliders className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'شريط الميكسر' : 'Mixer Strip'}</span>
+                <span className="hidden xl:inline">{lang === 'ar' ? 'الميكسر' : 'Mixer'}</span>
               </button>
             )}
 
@@ -1043,7 +1024,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               type="button"
               onClick={() => setMultiSelectMode((m) => !m)}
               aria-pressed={multiSelectMode}
-              className={`h-8 px-2.5 rounded-md text-xs font-medium flex items-center gap-1 whitespace-nowrap border touch-hit-44 ${
+              className={`h-7 px-2 rounded-md text-xs font-medium flex items-center gap-1 whitespace-nowrap border ${
                 multiSelectMode
                   ? 'bg-[var(--studio-teal-tint)] text-[var(--studio-teal-text)] border-[var(--studio-teal-border)]'
                   : 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
@@ -1061,7 +1042,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   setSelectedClipIds(new Set());
                   setMultiSelectMode(false);
                 }}
-                className="h-8 px-2.5 rounded-md bg-[var(--studio-secondary)] hover:bg-[var(--studio-secondary-hover)] text-xs font-semibold text-[var(--studio-accent-contrast)] flex items-center gap-1 whitespace-nowrap touch-hit-44"
+                className="h-7 px-2 rounded-md bg-[var(--studio-secondary)] hover:bg-[var(--studio-secondary-hover)] text-xs font-semibold text-[var(--studio-accent-contrast)] flex items-center gap-1 whitespace-nowrap"
               >
                 <Combine className="w-3.5 h-3.5" />
                 <span>{t.merge}</span>
@@ -1072,7 +1053,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               type="button"
               onClick={() => setPxPerBeat((z) => Math.max(24, z - 8))}
               aria-label="Zoom out timeline"
-              className="w-8 h-8 flex items-center justify-center rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)] touch-hit-44"
+              className="w-7 h-7 flex items-center justify-center rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)]"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -1080,7 +1061,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               type="button"
               onClick={() => setPxPerBeat((z) => Math.min(112, z + 8))}
               aria-label="Zoom in timeline"
-              className="w-8 h-8 flex items-center justify-center rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)] touch-hit-44"
+              className="w-7 h-7 flex items-center justify-center rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)]"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
@@ -1089,7 +1070,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               onClick={() => setIsFullscreen((f) => !f)}
               aria-label={t.fullscreen}
               aria-pressed={isFullscreen}
-              className={`w-8 h-8 flex items-center justify-center rounded-md border touch-hit-44 ${
+              className={`w-7 h-7 flex items-center justify-center rounded-md border ${
                 isFullscreen
                   ? 'bg-[var(--studio-accent)] border-[var(--studio-accent)] text-[var(--studio-accent-contrast)]'
                   : 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)]'
@@ -1107,7 +1088,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                 type="button"
                 onClick={onToggleSnap}
                 aria-pressed={project.snapToGrid}
-                className={`flex items-center gap-1 h-8 px-2.5 rounded-md text-xs font-medium whitespace-nowrap border touch-hit-44 ${
+                className={`flex items-center gap-1 h-7 px-2 rounded-md text-xs font-medium whitespace-nowrap border ${
                   project.snapToGrid
                     ? 'bg-[var(--studio-secondary-tint)] text-[var(--studio-blue-text)] border-[var(--studio-secondary-border)]'
                     : 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text-muted)]'
@@ -1121,7 +1102,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                 aria-label="Grid Quantization"
                 value={project.quantize}
                 onChange={(e) => onChangeQuantize(e.target.value as QuantizeGrid)}
-                className="h-8 rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] px-2 text-xs font-mono text-[var(--studio-text)] touch-hit-44"
+                className="h-7 rounded-md bg-[var(--studio-elevated)] border border-[var(--studio-border)] px-2 text-xs font-mono text-[var(--studio-text)]"
               >
                 <option value="1/4">1/4 Beat</option>
                 <option value="1/8">1/8 Beat</option>
@@ -1161,7 +1142,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                         aria-expanded={clipMenuOpen}
                         aria-label={lang === 'ar' ? 'خصائص تيمبو المقطع' : 'Clip tempo & alignment'}
                         onClick={() => setClipMenuOpen((v) => !v)}
-                        className={`h-8 px-2.5 rounded-md border text-xs font-semibold flex items-center gap-1 whitespace-nowrap touch-hit-44 ${
+                        className={`h-7 px-2 rounded-md border text-xs font-semibold flex items-center gap-1 whitespace-nowrap ${
                           clipMenuOpen
                             ? 'bg-[var(--studio-violet-tint)] border-[var(--studio-accent-border)] text-[var(--studio-text-strong)]'
                             : 'bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border-[var(--studio-border)] text-[var(--studio-text)]'
@@ -1178,23 +1159,19 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           dir={lang === 'ar' ? 'rtl' : 'ltr'}
                           aria-label={lang === 'ar' ? 'خصائص المقطع الصوتي' : 'Audio clip tempo properties'}
                           data-testid="clip-tempo-menu"
-                          className="absolute top-9 start-0 sm:start-auto sm:end-0 z-50 w-[min(calc(100vw-24px),18rem)] rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] shadow-2xl p-3 space-y-2.5"
+                          className="absolute top-8 start-0 sm:start-auto sm:end-0 z-50 w-[min(calc(100vw-24px),18rem)] rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] shadow-2xl p-3 space-y-2.5"
                         >
                           <div className="flex items-center justify-between gap-2 text-xs">
                             <span className="font-semibold text-[var(--studio-text-strong)] truncate">
                               {selectedClip.name}
                             </span>
-                            {tempoInfo && (
+                            {tempoInfo && tempoInfo.bpm !== null && !tempoInfo.uncertain && tempoInfo.confidence !== 'low' && (
                               <span
                                 data-testid="clip-menu-tempo-status"
                                 dir="ltr"
                                 className="font-mono text-[11px] font-bold text-[var(--studio-teal-text)] shrink-0"
                               >
-                                {tempoInfo.bpm !== null && !tempoInfo.uncertain && tempoInfo.confidence !== 'low'
-                                  ? `${tempoInfo.bpm} BPM`
-                                  : lang === 'ar'
-                                  ? 'غير مؤكد'
-                                  : 'Uncertain'}
+                                {tempoInfo.bpm} BPM
                               </span>
                             )}
                           </div>
@@ -1207,7 +1184,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                 setClipMenuOpen(false);
                                 void onDetectClipTempo?.(selectedClip);
                               }}
-                              className="min-h-[38px] px-2.5 rounded-lg bg-[var(--studio-teal-tint)] hover:brightness-110 border border-[var(--studio-teal-border)] text-xs font-semibold text-[var(--studio-teal-text)] flex items-center justify-center gap-1.5"
+                              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--studio-teal-tint)] hover:brightness-110 border border-[var(--studio-teal-border)] text-xs font-semibold text-[var(--studio-teal-text)] flex items-center justify-center gap-1.5"
                             >
                               <Activity className="w-3.5 h-3.5" />
                               <span>{lang === 'ar' ? 'كشف التيمبو' : 'Detect tempo'}</span>
@@ -1219,7 +1196,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               onClick={() => {
                                 onAlignClipFirstBeat?.(selectedClip);
                               }}
-                              className="min-h-[38px] px-2.5 rounded-lg bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] flex items-center justify-center gap-1.5"
+                              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] flex items-center justify-center gap-1.5"
                             >
                               <span>
                                 {lang === 'ar'
@@ -1254,7 +1231,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                   type="button"
                                   data-testid={`clip-offset-nudge-${btn.delta}`}
                                   onClick={() => nudgeMs(btn.delta)}
-                                  className="h-8 rounded bg-[var(--studio-well-bg)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-[10px] font-mono font-semibold text-[var(--studio-text)]"
+                                  className="h-7 rounded bg-[var(--studio-well-bg)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-[10px] font-mono font-semibold text-[var(--studio-text)]"
                                 >
                                   {btn.label}
                                 </button>
@@ -1263,7 +1240,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                 type="button"
                                 data-testid="clip-offset-reset-btn"
                                 onClick={() => onUpdateClip(selectedClip.id, { audioStartOffsetSec: 0 })}
-                                className="h-8 rounded bg-[var(--studio-well-bg)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-[10px] font-mono text-[var(--studio-text-muted)]"
+                                className="h-7 rounded bg-[var(--studio-well-bg)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-[10px] font-mono text-[var(--studio-text-muted)]"
                               >
                                 0ms
                               </button>
@@ -1278,7 +1255,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   <button
                     type="button"
                     onClick={() => onOpenClipEditor(selectedClip)}
-                    className="h-8 px-2.5 rounded-md bg-[var(--studio-teal-tint)] hover:opacity-90 border border-[var(--studio-teal-border)] text-xs font-semibold text-[var(--studio-teal-text)] flex items-center gap-1 whitespace-nowrap"
+                    className="h-7 px-2 rounded-md bg-[var(--studio-teal-tint)] hover:opacity-90 border border-[var(--studio-teal-border)] text-xs font-semibold text-[var(--studio-teal-text)] flex items-center gap-1 whitespace-nowrap"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit Clip</span>
@@ -1292,7 +1269,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     })
                   }
                   aria-label="Nudge clip left"
-                  className="h-8 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-mono text-[var(--studio-text)]"
+                  className="h-7 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-mono text-[var(--studio-text)]"
                 >
                   -1B
                 </button>
@@ -1304,7 +1281,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     })
                   }
                   aria-label="Nudge clip right"
-                  className="h-8 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-mono text-[var(--studio-text)]"
+                  className="h-7 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-mono text-[var(--studio-text)]"
                 >
                   +1B
                 </button>
@@ -1317,7 +1294,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     )
                   }
                   aria-label="Split clip at playhead"
-                  className="h-8 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs text-[var(--studio-text)] flex items-center gap-1"
+                  className="h-7 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs text-[var(--studio-text)] flex items-center gap-1"
                 >
                   <Scissors className="w-3.5 h-3.5" />
                   <span className="hidden md:inline">Split</span>
@@ -1326,7 +1303,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   type="button"
                   onClick={() => setCopiedClip(selectedClip)}
                   aria-label="Copy clip"
-                  className="h-8 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs text-[var(--studio-text)]"
+                  className="h-7 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs text-[var(--studio-text)]"
                 >
                   Copy
                 </button>
@@ -1334,7 +1311,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   type="button"
                   onClick={() => onDuplicateClip(selectedClip.id)}
                   aria-label="Duplicate clip"
-                  className="h-8 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs text-[var(--studio-text)] flex items-center gap-1"
+                  className="h-7 px-2 rounded-md bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs text-[var(--studio-text)] flex items-center gap-1"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span className="hidden md:inline">{t.duplicate}</span>
@@ -1343,7 +1320,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   type="button"
                   onClick={() => onDeleteClip(selectedClip.id)}
                   aria-label="Delete selected clip"
-                  className="h-8 px-2 rounded-md bg-[var(--studio-rec)]/15 hover:bg-[var(--studio-rec)]/25 text-xs text-[var(--studio-rec-text)]"
+                  className="h-7 px-2 rounded-md bg-[var(--studio-rec)]/15 hover:bg-[var(--studio-rec)]/25 text-xs text-[var(--studio-rec-text)]"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -1358,7 +1335,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                         snapBeat(liveBeat)
                       );
                     }}
-                    className="h-8 px-2.5 rounded-md bg-[var(--studio-teal-tint)] text-[var(--studio-teal-text)] text-xs font-medium"
+                    className="h-7 px-2 rounded-md bg-[var(--studio-teal-tint)] text-[var(--studio-teal-text)] text-xs font-medium"
                   >
                     Paste
                   </button>
@@ -1372,7 +1349,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           <div
             role="alert"
             data-testid="playlist-import-error"
-            className="rounded-lg border border-[var(--studio-rec)]/45 bg-[var(--studio-rec)]/12 px-2.5 py-1.5 text-xs text-[var(--studio-rec-text)] flex items-center justify-between gap-2"
+            className="rounded-lg border border-[var(--studio-rec)]/45 bg-[var(--studio-rec)]/12 px-2.5 py-1 text-xs text-[var(--studio-rec-text)] flex items-center justify-between gap-2"
           >
             <span className="flex items-center gap-1.5 min-w-0">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -1399,14 +1376,12 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         <div className="min-w-full flex flex-col" style={{ width: `${timelineWidthPx + trackHeaderWidthPx}px` }}>
           <div className="flex sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)]">
             <div
-              className={`${trackHeaderClass} shrink-0 px-2 sm:px-3 ${
-                viewport.isCompactLandscape ? 'py-1.5' : 'py-2'
-              } text-xs font-semibold text-[var(--studio-text-muted)] border-r border-[var(--studio-border)] sticky left-0 bg-[var(--studio-surface)] z-40`}
+              className={`${trackHeaderClass} shrink-0 px-2.5 py-1.5 text-xs font-semibold text-[var(--studio-text-muted)] border-r border-[var(--studio-border)] sticky left-0 bg-[var(--studio-surface)] z-40`}
             >
               Tracks ({project.tracks.length})
             </div>
             <div
-              className={`relative ${viewport.isCompactLandscape ? 'h-7' : 'h-9'} cursor-pointer select-none`}
+              className={`relative ${viewport.isCompactLandscape ? 'h-6' : 'h-8'} cursor-pointer select-none`}
               style={{ width: `${timelineWidthPx}px` }}
               onClick={handleRulerClick}
             >
@@ -1485,7 +1460,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           {project.tracks.length === 0 && (
             <div
               data-testid="playlist-empty-timeline"
-              className="flex flex-1 min-h-[200px]"
+              className="flex flex-1 min-h-[240px]"
             >
               <div
                 className={`${trackHeaderClass} shrink-0 border-r border-[var(--studio-border)] sticky left-0 bg-[var(--studio-surface)]/40 z-10`}
@@ -1520,16 +1495,14 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   trackRowRefs.current[track.id] = el;
                 }}
                 className={`flex border-b border-[var(--studio-border)] ${
-                  viewport.isCompactLandscape ? 'min-h-[60px]' : 'min-h-[82px]'
-                } ${
+                  viewport.isCompactLandscape ? 'min-h-[68px]' : 'min-h-[92px]'
+                } flex-1 ${
                   isSelected ? 'bg-[var(--studio-elevated)]/65' : 'bg-[var(--studio-bg)]'
                 }`}
               >
                 <div
                   onClick={() => onSelectTrack(track.id)}
-                  className={`${trackHeaderClass} shrink-0 ${
-                    viewport.isCompactLandscape ? 'p-1.5' : 'p-2 sm:p-2.5'
-                  } border-r border-[var(--studio-border)] sticky left-0 z-20 flex flex-col justify-between cursor-pointer ${
+                  className={`${trackHeaderClass} shrink-0 p-2 border-r border-[var(--studio-border)] sticky left-0 z-20 flex flex-col justify-between cursor-pointer ${
                     isSelected ? 'bg-[var(--studio-elevated)]' : 'bg-[var(--studio-surface)]'
                   }`}
                 >
@@ -1603,7 +1576,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-1 mt-2 min-w-0">
+                  <div className="flex items-center justify-between gap-1 mt-1.5 min-w-0">
                     <div className="flex items-center gap-1 min-w-0">
                       <button
                         type="button"
@@ -1612,7 +1585,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           onUpdateTrack(track.id, { mute: !track.mute });
                         }}
                         aria-label={`Mute ${track.name}`}
-                        className={`w-6 h-6 sm:w-7 sm:h-7 rounded text-[11px] font-bold flex items-center justify-center border shrink-0 ${
+                        className={`w-6 h-6 rounded text-[11px] font-bold flex items-center justify-center border shrink-0 ${
                           track.mute
                             ? 'bg-[var(--studio-meter-warn)] border-[var(--studio-meter-warn)] text-[var(--studio-teal-contrast)]'
                             : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
@@ -1627,7 +1600,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           onUpdateTrack(track.id, { solo: !track.solo });
                         }}
                         aria-label={`Solo ${track.name}`}
-                        className={`w-6 h-6 sm:w-7 sm:h-7 rounded text-[11px] font-bold flex items-center justify-center border shrink-0 ${
+                        className={`w-6 h-6 rounded text-[11px] font-bold flex items-center justify-center border shrink-0 ${
                           track.solo
                             ? 'bg-[var(--studio-secondary)] border-[var(--studio-secondary)] text-[var(--studio-accent-contrast)]'
                             : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
@@ -1643,7 +1616,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                         }}
                         aria-label={`Arm ${track.name}`}
                         aria-pressed={track.armed}
-                        className={`w-6 h-6 sm:w-7 sm:h-7 rounded text-[11px] font-bold flex items-center justify-center border shrink-0 ${
+                        className={`w-6 h-6 rounded text-[11px] font-bold flex items-center justify-center border shrink-0 ${
                           track.armed
                             ? 'bg-[var(--studio-rec)] border-[var(--studio-rec)] text-[var(--studio-accent-contrast)]'
                             : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
@@ -1660,7 +1633,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                         onAddClip(track.id, snapBeat(liveBeat));
                       }}
                       aria-label={`Add clip to ${track.name}`}
-                      className="h-6 sm:h-7 px-1.5 sm:px-2 rounded bg-[var(--studio-well-bg)] border border-[var(--studio-border)] hover:bg-[var(--studio-accent)] hover:text-[var(--studio-accent-contrast)] text-[10px] sm:text-[11px] text-[var(--studio-text)] flex items-center gap-0.5 shrink-0"
+                      className="h-6 px-1.5 rounded bg-[var(--studio-well-bg)] border border-[var(--studio-border)] hover:bg-[var(--studio-accent)] hover:text-[var(--studio-accent-contrast)] text-[10px] text-[var(--studio-text)] flex items-center gap-0.5 shrink-0"
                     >
                       <Plus className="w-3 h-3" />
                       <span className="hidden sm:inline">Clip</span>
@@ -1730,15 +1703,15 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           e.stopPropagation();
                           if (clip.type !== 'automation') onOpenClipEditor(clip);
                         }}
-                        className={`absolute top-1.5 bottom-1.5 rounded-lg overflow-hidden cursor-pointer border transition-colors ${
+                        className={`absolute top-1 bottom-1 rounded-lg overflow-hidden cursor-pointer border transition-colors ${
                           clipSelected
                             ? 'border-[var(--studio-text-strong)] ring-1 ring-[var(--studio-violet)] z-10'
-                            : 'border-[var(--studio-border)] hover:border-[var(--studio-text-muted)]'
+                            : 'border-white/15 hover:border-white/35'
                         }`}
                         style={{
                           left: `${clip.startBeat * pxPerBeat}px`,
-                          width: `${Math.max(36, clip.durationBeats * pxPerBeat)}px`,
-                          backgroundColor: `${clip.color}28`,
+                          width: `${Math.max(44, clip.durationBeats * pxPerBeat)}px`,
+                          background: `linear-gradient(180deg, ${clip.color}38 0%, ${clip.color}18 100%)`,
                         }}
                       >
                         {(() => {
@@ -1747,41 +1720,38 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               ? audioAssets[clip.audioAssetId]
                               : undefined;
                           const headerTempo = headerAsset?.tempoAnalysis;
-                          const headerBadgeText =
+                          const showBpmBadge = Boolean(
                             headerTempo &&
-                            headerTempo.bpm !== null &&
-                            !headerTempo.uncertain &&
-                            headerTempo.confidence !== 'low'
-                              ? `${headerTempo.bpm} BPM`
-                              : headerTempo
-                              ? '? BPM'
-                              : null;
+                              headerTempo.bpm !== null &&
+                              !headerTempo.uncertain &&
+                              headerTempo.confidence !== 'low'
+                          );
                           return (
                             <div
                               onPointerDown={(e) => startClipDrag(e, clip, 'move')}
                               onPointerMove={moveClipDrag}
                               onPointerUp={endClipDrag}
                               onPointerCancel={endClipDrag}
-                              className="h-5 px-2 flex items-center justify-between gap-1 text-[11px] font-bold text-white truncate touch-none cursor-grab active:cursor-grabbing drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]"
-                              style={{ backgroundColor: `${clip.color}E8` }}
+                              className="h-4 px-2 flex items-center justify-between gap-1 text-[10px] font-bold text-white truncate touch-none cursor-grab active:cursor-grabbing"
+                              style={{ backgroundColor: `${clip.color}E0` }}
                             >
-                              <span className="flex items-center gap-1.5 min-w-0">
+                              <span className="flex items-center gap-1 min-w-0">
                                 <span className="truncate">{clip.name}</span>
-                                {headerBadgeText && (
+                                {showBpmBadge && headerTempo?.bpm && (
                                   <span
                                     data-testid="clip-tempo-badge"
-                                    className="px-1 py-0.2 rounded bg-black/35 text-[9px] font-mono leading-tight shrink-0"
+                                    className="px-1 rounded bg-black/35 text-[9px] font-mono leading-tight shrink-0"
                                   >
-                                    {headerBadgeText}
+                                    {headerTempo.bpm} BPM
                                   </span>
                                 )}
                               </span>
-                              <Music className="w-3 h-3 shrink-0 opacity-85" />
+                              <Music className="w-2.5 h-2.5 shrink-0 opacity-90" />
                             </div>
                           );
                         })()}
 
-                        <div className="h-[calc(100%-20px)] w-full px-0.5 py-0.5 flex items-center">
+                        <div className="h-[calc(100%-16px)] w-full px-0.5 py-0.5 flex items-center">
                           {clip.type === 'audio' && (() => {
                             const asset = clip.audioAssetId
                               ? audioAssets[clip.audioAssetId]
@@ -1849,24 +1819,25 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                   key={n.id}
                                   x={n.startBeat * 16}
                                   y={Math.max(2, Math.min(42, 46 - (n.pitch - 30) * 0.8))}
-                                  width={Math.max(2, n.durationBeats * 16)}
-                                  height={3.2}
-                                  rx={1}
+                                  width={Math.max(3, n.durationBeats * 16)}
+                                  height={4.2}
+                                  rx={1.5}
                                   fill={clip.color || 'var(--studio-violet)'}
-                                  opacity={0.92}
+                                  opacity={0.96}
                                 />
                               ))}
                             </svg>
                           )}
 
                           {clip.type === 'pattern' && (
-                            <div className="w-full h-full grid grid-cols-8 gap-0.5 items-center opacity-80">
+                            <div className="w-full h-full grid grid-cols-8 gap-1 px-1 items-center">
                               {Array.from({ length: 16 }, (_, idx) => (
                                 <div
                                   key={idx}
-                                  className="h-2 rounded-xs"
+                                  className="h-3 rounded-[2px]"
                                   style={{
-                                    backgroundColor: idx % 2 === 0 ? clip.color : 'var(--studio-border)',
+                                    backgroundColor:
+                                      idx % 2 === 0 ? clip.color : `${clip.color}40`,
                                   }}
                                 />
                               ))}
@@ -1886,7 +1857,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               <polyline
                                 fill="none"
                                 stroke="var(--studio-teal)"
-                                strokeWidth="2.2"
+                                strokeWidth="2.4"
                                 points={autoPointsAttr}
                               />
                               {sortedAuto.map((pt) => (
@@ -1894,7 +1865,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                   key={pt.id}
                                   cx={(pt.beat / Math.max(0.5, clip.durationBeats)) * 100}
                                   cy={36 - pt.value * 32}
-                                  r="2.8"
+                                  r="3"
                                   fill="var(--studio-playhead)"
                                   stroke="var(--studio-teal)"
                                   strokeWidth="1.2"
@@ -1940,7 +1911,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         <section
           data-testid="playlist-compact-mixer"
           aria-label={lang === 'ar' ? 'شريط الميكسر السريع' : 'Compact Channel Mixer'}
-          className="shrink-0 h-[176px] border-t border-[var(--studio-border)] bg-[var(--studio-surface)] flex items-stretch overflow-hidden"
+          className="shrink-0 h-[168px] border-t border-[var(--studio-border)] bg-[var(--studio-surface)] flex items-stretch overflow-hidden"
         >
           <div className="flex-1 min-w-0 flex items-stretch gap-1.5 p-2 overflow-x-auto studio-scroll">
             {project.tracks.map((track) => {
