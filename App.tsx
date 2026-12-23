@@ -308,6 +308,20 @@ export function App() {
   const inflightHydrationsRef = useRef>>(new Map());
   const startupHydratedRef = useRef<boolean>(false);
 
+  const getDirtyAssetsMap = () => {
+    if (!(dirtyAssetsRef.current instanceof Map)) {
+      dirtyAssetsRef.current = new Map<string, AudioAssetRecord>();
+    }
+    return dirtyAssetsRef.current;
+  };
+
+  const getPendingSavesMap = () => {
+    if (!(pendingAssetSavesRef.current instanceof Map)) {
+      pendingAssetSavesRef.current = new Map<string, Promise<void>>();
+    }
+    return pendingAssetSavesRef.current;
+  };
+
   const recordingTrackIdRef = useRef<string | null>(null);
   const recordingModeRef = useRef<'audio' | 'midi' | null>(null);
   const recordedHeldNotesRef = useRef<
@@ -376,11 +390,13 @@ export function App() {
 
   const persistAudioAsset = useCallback(
     (asset: AudioAssetRecord): Promise<void> => {
-      dirtyAssetsRef.current.set(asset.id, asset);
+      const dirtyMap = getDirtyAssetsMap();
+      const pendingMap = getPendingSavesMap();
+      dirtyMap.set(asset.id, asset);
       const task = (async () => {
         try {
           await saveAudioAssetToDb(asset);
-          dirtyAssetsRef.current.delete(asset.id);
+          dirtyMap.delete(asset.id);
           setStorageError('');
         } catch (err) {
           const msg = formatStorageErrorMessage(err);
@@ -388,10 +404,10 @@ export function App() {
           showToast(msg);
           throw new Error(msg);
         } finally {
-          pendingAssetSavesRef.current.delete(asset.id);
+          pendingMap.delete(asset.id);
         }
       })();
-      pendingAssetSavesRef.current.set(asset.id, task);
+      pendingMap.set(asset.id, task);
       return task;
     },
     [showToast]
@@ -574,8 +590,10 @@ export function App() {
     saveProjectToDb(cur).catch((err) => {
       setStorageError(formatStorageErrorMessage(err, 'Project flush failed'));
     });
-    for (const asset of dirtyAssetsRef.current.values()) {
-      if (!pendingAssetSavesRef.current.has(asset.id)) {
+    const dirtyMap = getDirtyAssetsMap();
+    const pendingMap = getPendingSavesMap();
+    for (const asset of dirtyMap.values()) {
+      if (!pendingMap.has(asset.id)) {
         persistAudioAsset(asset).catch(() => {});
       }
     }
@@ -3759,16 +3777,16 @@ export function App() {
           onClose={() => setModalMode(null)}
           onRenameProject={(name) => commitProject((prev) => ({ ...prev, name }), false)}
           onSaveProjectNow={async () => {
-            const pending = Array.from(pendingAssetSavesRef.current.values());
+            const pending = Array.from(getPendingSavesMap().values());
             if (pending.length > 0) await Promise.all(pending);
             const cur = projectRef.current;
             const refIds = collectReferencedAudioAssetIds(cur);
             if (refIds.length > 0) {
               let check = await verifyAudioAssetsPersistedInDb(refIds);
               if (!check.ok) {
+                const dirtyMap = getDirtyAssetsMap();
                 for (const missId of check.missingIds) {
-                  const candidate =
-                    dirtyAssetsRef.current.get(missId) ?? audioAssetsRef.current[missId];
+                  const candidate = dirtyMap.get(missId) ?? audioAssetsRef.current[missId];
                   if (
                     candidate &&
                     ((candidate.encodedBytes && candidate.encodedBytes.byteLength > 0) ||
