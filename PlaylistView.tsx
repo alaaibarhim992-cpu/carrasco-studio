@@ -72,16 +72,6 @@ function getTrackTypeIcon(type: TrackType) {
   return Music;
 }
 
-function getChannelSampleCount(channel: unknown): number {
-  if (!channel) return 0;
-  if (ArrayBuffer.isView(channel)) return channel.length;
-  if (channel instanceof ArrayBuffer) return channel.byteLength;
-  if (typeof (channel as { length?: number }).length === 'number') {
-    return (channel as { length: number }).length;
-  }
-  return 0;
-}
-
 const AudioWaveformCanvas: React.FC<{
   asset?: AudioAssetRecord;
   audioStartOffsetSec: number;
@@ -122,12 +112,7 @@ const AudioWaveformCanvas: React.FC<{
       ctx.lineTo(cssW, midY);
       ctx.stroke();
 
-      if (
-        asset &&
-        asset.channels &&
-        asset.channels.length > 0 &&
-        getChannelSampleCount(asset.channels[0]) > 0
-      ) {
+      if (asset && asset.channels.length > 0 && asset.channels[0].length > 0) {
         const { mins, maxs } = computeMinMaxWaveformForWindow(
           asset,
           audioStartOffsetSec,
@@ -1383,8 +1368,8 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       </div>
 
       <div
-        {...pinchHandlers}
         ref={scrollContainerRef}
+        {...pinchHandlers}
         className="flex-1 min-h-0 overflow-auto overscroll-contain studio-scroll relative"
         data-testid="playlist-scroll-container"
       >
@@ -1772,10 +1757,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               ? audioAssets[clip.audioAssetId]
                               : undefined;
                             const hasSamples = Boolean(
-                              asset &&
-                                asset.channels &&
-                                asset.channels.length > 0 &&
-                                getChannelSampleCount(asset.channels[0]) > 0
+                              asset && asset.channels.length > 0 && asset.channels[0].length > 0
                             );
                             if (asset?.status === 'loading') {
                               return (
@@ -1830,4 +1812,432 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                             <svg
                               viewBox={`0 0 ${Math.max(1, clip.durationBeats * 16)} 48`}
                               preserveAspectRatio="none"
-                              className="w
+                              className="w-full h-full"
+                            >
+                              {clip.notes.map((n) => (
+                                <rect
+                                  key={n.id}
+                                  x={n.startBeat * 16}
+                                  y={Math.max(2, Math.min(42, 46 - (n.pitch - 30) * 0.8))}
+                                  width={Math.max(3, n.durationBeats * 16)}
+                                  height={4.2}
+                                  rx={1.5}
+                                  fill={clip.color || 'var(--studio-violet)'}
+                                  opacity={0.96}
+                                />
+                              ))}
+                            </svg>
+                          )}
+
+                          {clip.type === 'pattern' && (
+                            <div className="w-full h-full grid grid-cols-8 gap-1 px-1 items-center">
+                              {Array.from({ length: 16 }, (_, idx) => (
+                                <div
+                                  key={idx}
+                                  className="h-3 rounded-[2px]"
+                                  style={{
+                                    backgroundColor:
+                                      idx % 2 === 0 ? clip.color : `${clip.color}40`,
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {clip.type === 'automation' && (
+                            <svg
+                              viewBox="0 0 100 40"
+                              preserveAspectRatio="none"
+                              onPointerDown={(e) => handleAutomationPointer(e, clip)}
+                              onPointerMove={(e) => {
+                                if (e.buttons === 1) handleAutomationPointer(e, clip);
+                              }}
+                              className="w-full h-full cursor-crosshair touch-none"
+                            >
+                              <polyline
+                                fill="none"
+                                stroke="var(--studio-teal)"
+                                strokeWidth="2.4"
+                                points={autoPointsAttr}
+                              />
+                              {sortedAuto.map((pt) => (
+                                <circle
+                                  key={pt.id}
+                                  cx={(pt.beat / Math.max(0.5, clip.durationBeats)) * 100}
+                                  cy={36 - pt.value * 32}
+                                  r="3"
+                                  fill="var(--studio-playhead)"
+                                  stroke="var(--studio-teal)"
+                                  strokeWidth="1.2"
+                                />
+                              ))}
+                            </svg>
+                          )}
+                        </div>
+
+                        <div
+                          onPointerDown={(e) => startClipDrag(e, clip, 'resize')}
+                          onPointerMove={moveClipDrag}
+                          onPointerUp={endClipDrag}
+                          onPointerCancel={endClipDrag}
+                          title="Drag to resize clip length"
+                          className="absolute top-0 right-0 bottom-0 w-3 cursor-ew-resize touch-none hover:bg-white/25"
+                        />
+                      </div>
+                    );
+                  })}
+
+                  {isRecording &&
+                    track.type === 'audio' &&
+                    (track.armed || track.id === project.selectedTrackId) &&
+                    recStartBeatRef.current !== null && (
+                      <PlaylistLiveRecordingClip
+                        trackName={track.name}
+                        recStartBeat={recStartBeatRef.current}
+                        isPlaying={isPlaying}
+                        fallbackBeat={currentBeat}
+                        pxPerBeat={pxPerBeat}
+                        overridePeaks={recordingWavePeaks}
+                      />
+                    )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {viewport.width >= 1024 && !viewport.isCompactLandscape && showCompactMixer && (
+        <section
+          data-testid="playlist-compact-mixer"
+          aria-label={lang === 'ar' ? 'شريط الميكسر السريع' : 'Compact Channel Mixer'}
+          className="shrink-0 h-[168px] border-t border-[var(--studio-border)] bg-[var(--studio-surface)] flex items-stretch overflow-hidden"
+        >
+          <div className="flex-1 min-w-0 flex items-stretch gap-1.5 p-2 overflow-x-auto studio-scroll">
+            {project.tracks.map((track) => {
+              const isSelected = project.selectedTrackId === track.id;
+              const TypeIcon = getTrackTypeIcon(track.type);
+              const fxEnabledCount = track.effects.filter((fx) => fx.enabled).length;
+              const panDeg = track.pan * 135;
+
+              return (
+                <div
+                  key={track.id}
+                  onClick={() => onSelectTrack(track.id)}
+                  className={`w-[88px] shrink-0 rounded-xl border p-1.5 flex flex-col justify-between cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'border-[var(--studio-accent-ring)] bg-[var(--studio-elevated)] shadow-[var(--studio-glow)]'
+                      : 'border-[var(--studio-border)] bg-[var(--studio-well-bg)] hover:border-[var(--studio-text-muted)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <TypeIcon className="w-3 h-3 shrink-0" style={{ color: track.color }} />
+                    <span className="text-[10px] font-semibold text-[var(--studio-text-strong)] truncate">
+                      {track.name}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-0.5">
+                    <div
+                      title={`Pan: ${Math.round(track.pan * 100)}`}
+                      className="w-7 h-7 rounded-full border-2 flex items-center justify-center bg-[var(--studio-surface)] relative"
+                      style={{ borderColor: track.color }}
+                    >
+                      <span
+                        className="w-0.5 h-2.5 rounded-full origin-bottom"
+                        style={{
+                          backgroundColor: 'var(--studio-text-strong)',
+                          transform: `rotate(${panDeg}deg) translateY(-2px)`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-1.5 h-14 px-1">
+                    <div className="relative flex-1 h-full flex items-center justify-center">
+                      <input
+                        type="range"
+                        aria-label={`${track.name} compact fader`}
+                        min={0}
+                        max={1.25}
+                        step={0.02}
+                        value={track.volume}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          onUpdateTrack(track.id, { volume: Number(e.target.value) })
+                        }
+                        className="studio-slider w-12 -rotate-90"
+                      />
+                    </div>
+                    <CompactMixerTrackPeakBar
+                      trackId={track.id}
+                      isPlaying={isPlaying}
+                      isRecording={isRecording}
+                      overridePeak={trackPeaks?.[track.id]}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdateTrack(track.id, { mute: !track.mute });
+                      }}
+                      className={`h-5 flex-1 rounded text-[9px] font-bold ${
+                        track.mute
+                          ? 'bg-[var(--studio-meter-warn)] text-[var(--studio-teal-contrast)]'
+                          : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
+                      }`}
+                    >
+                      M
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdateTrack(track.id, { solo: !track.solo });
+                      }}
+                      className={`h-5 flex-1 rounded text-[9px] font-bold ${
+                        track.solo
+                          ? 'bg-[var(--studio-secondary)] text-[var(--studio-accent-contrast)]'
+                          : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
+                      }`}
+                    >
+                      S
+                    </button>
+                    {onOpenFxDrawer && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFxDrawer(track.id);
+                        }}
+                        className={`h-5 px-1.5 rounded text-[9px] font-mono font-bold ${
+                          fxEnabledCount > 0
+                            ? 'studio-nav-active'
+                            : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-muted)]'
+                        }`}
+                      >
+                        {track.effects.length}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => onAddTrack('audio')}
+              aria-label={lang === 'ar' ? 'إضافة مسار صوتي' : 'Add Audio Track'}
+              className="w-12 shrink-0 rounded-xl border border-dashed border-[var(--studio-border)] bg-[var(--studio-well-bg)] hover:bg-[var(--studio-hover)] text-[var(--studio-text-muted)] hover:text-[var(--studio-text-strong)] flex flex-col items-center justify-center gap-1"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="text-[10px] font-medium">Track</span>
+            </button>
+          </div>
+
+          {(() => {
+            const selTrack =
+              project.tracks.find((tr) => tr.id === project.selectedTrackId) ?? project.tracks[0];
+            if (!selTrack) return null;
+            return (
+              <div className="w-52 shrink-0 border-l border-[var(--studio-border)] bg-[var(--studio-well-bg)] p-2 flex flex-col justify-between gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[var(--studio-text-strong)] truncate flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-[var(--studio-violet-light)] shrink-0" />
+                    <span className="truncate">FX · {selTrack.name}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCompactMixer(false)}
+                    aria-label="Collapse compact mixer"
+                    className="w-5 h-5 rounded hover:bg-[var(--studio-hover)] text-[var(--studio-text-muted)] flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto studio-scroll space-y-1">
+                  {selTrack.effects.length === 0 ? (
+                    <div className="text-[10px] text-[var(--studio-text-muted)] py-3 text-center">
+                      {lang === 'ar' ? 'لا توجد مؤثرات' : 'No inserts on channel'}
+                    </div>
+                  ) : (
+                    selTrack.effects.map((fx) => (
+                      <div
+                        key={fx.id}
+                        className="h-6 px-2 rounded bg-[var(--studio-surface)] border border-[var(--studio-border)] flex items-center justify-between gap-1.5 text-[10px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenPlugin?.('track', selTrack.id, fx.id)}
+                          className={`truncate text-left flex-1 ${
+                            fx.enabled
+                              ? 'text-[var(--studio-text-strong)] font-medium'
+                              : 'text-[var(--studio-text-muted)] line-through'
+                          }`}
+                        >
+                          {fx.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateTrack(selTrack.id, {
+                              effects: selTrack.effects.map((e) =>
+                                e.id === fx.id ? { ...e, enabled: !e.enabled } : e
+                              ),
+                            })
+                          }
+                          aria-label={`Toggle ${fx.name}`}
+                          className={`w-3.5 h-3.5 rounded-full shrink-0 ${
+                            fx.enabled
+                              ? 'bg-[var(--studio-play)]'
+                              : 'bg-[var(--studio-border)]'
+                          }`}
+                        />
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {onOpenFxDrawer && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFxDrawer(selTrack.id)}
+                    className="h-7 px-2.5 rounded-lg studio-btn-primary text-[11px] font-semibold flex items-center justify-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{lang === 'ar' ? 'إدارة المؤثرات (FX)' : 'Open FX Rack'}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+        </section>
+      )}
+
+      {!viewport.isCompactLandscape && (
+        <div className="shrink-0 px-3 py-1 border-t border-[var(--studio-border)] bg-[var(--studio-surface)] flex items-center justify-between gap-2 text-[11px] text-[var(--studio-text-muted)]">
+          <span className="truncate" dir="auto">
+            {lang === 'ar'
+              ? 'اسحب المقاطع أفقياً أو بين المسارات · ارسم نقاط الأتمتة مباشرة · قرّب بإصبعين للتكبير'
+              : 'Drag clips horizontally or across tracks · Draw automation points directly · Pinch with 2 fingers to zoom'}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Volume2 className="w-3.5 h-3.5 text-[var(--studio-teal-text)]" />
+            <span className="font-mono tabular-nums">
+              {project.sampleRate / 1000} kHz · {project.bitDepth}-bit
+            </span>
+          </div>
+        </div>
+      )}
+
+      {trackMenuAnchor &&
+        typeof document !== 'undefined' &&
+        (() => {
+          const menuTrack = project.tracks.find((tr) => tr.id === trackMenuAnchor.trackId);
+          if (!menuTrack) return null;
+          const menuWidth = 208;
+          const menuHeight = 148;
+          const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+          const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+          const clampedLeft = Math.max(8, Math.min(vw - menuWidth - 8, trackMenuAnchor.right - menuWidth));
+          const prefersAbove = trackMenuAnchor.bottom + menuHeight + 8 > vh;
+          const clampedTop = prefersAbove
+            ? Math.max(8, trackMenuAnchor.top - menuHeight - 4)
+            : Math.min(vh - menuHeight - 8, trackMenuAnchor.bottom + 4);
+
+          return createPortal(
+            <div
+              ref={trackMenuPopoverRef}
+              role="dialog"
+              aria-label={`Track options popover for ${menuTrack.name}`}
+              data-testid="track-options-popover"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              style={{
+                position: 'fixed',
+                top: `${clampedTop}px`,
+                left: `${clampedLeft}px`,
+                width: `${menuWidth}px`,
+                zIndex: 100,
+              }}
+              className="p-2.5 rounded-xl bg-[var(--studio-elevated)] border border-[var(--studio-border)] shadow-2xl space-y-2"
+            >
+              <input
+                type="text"
+                aria-label={lang === 'ar' ? 'اسم المسار' : 'Track name'}
+                value={trackMenuNameDraft}
+                onChange={(e) => setTrackMenuNameDraft(e.target.value)}
+                onBlur={() => {
+                  const trimmed = trackMenuNameDraft.trim();
+                  if (trimmed && trimmed !== menuTrack.name) {
+                    onUpdateTrack(menuTrack.id, { name: trimmed });
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const trimmed = trackMenuNameDraft.trim();
+                    if (trimmed) {
+                      onUpdateTrack(menuTrack.id, { name: trimmed });
+                    }
+                    setTrackMenuAnchor(null);
+                  } else if (e.key === 'Escape') {
+                    setTrackMenuAnchor(null);
+                  }
+                }}
+                className="w-full h-7 px-2 rounded-md bg-[var(--studio-well-bg)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] focus:outline-none focus:border-[var(--studio-accent-ring)]"
+              />
+              <div className="flex flex-wrap items-center gap-1">
+                {SWATCH_COLORS.map((col) => (
+                  <button
+                    key={col}
+                    type="button"
+                    aria-label={`Color ${col}`}
+                    onClick={() => {
+                      onUpdateTrack(menuTrack.id, { color: col });
+                      setTrackMenuAnchor(null);
+                    }}
+                    className="w-4 h-4 rounded-sm border border-white/25"
+                    style={{ backgroundColor: col }}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 pt-1 border-t border-[var(--studio-border)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const trimmed = trackMenuNameDraft.trim();
+                    if (trimmed) {
+                      onUpdateTrack(menuTrack.id, { name: trimmed });
+                    } else {
+                      setRenameDraft(menuTrack.name);
+                      setRenamingTrackId(menuTrack.id);
+                    }
+                    setTrackMenuAnchor(null);
+                  }}
+                  className="flex-1 h-7 px-2 rounded bg-[var(--studio-surface)] hover:bg-[var(--studio-hover)] text-[11px] font-medium text-[var(--studio-text)] text-left"
+                >
+                  {lang === 'ar' ? 'إعادة تسمية' : 'Rename'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrackMenuAnchor(null);
+                    onDeleteTrack(menuTrack.id);
+                  }}
+                  aria-label={`Delete ${menuTrack.name}`}
+                  className="h-7 px-2 rounded bg-[var(--studio-rec)]/15 hover:bg-[var(--studio-rec)]/25 text-[11px] font-medium text-[var(--studio-rec-text)]"
+                >
+                  {lang === 'ar' ? 'حذف' : 'Delete'}
+                </button>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
+    </div>
+  );
+});
