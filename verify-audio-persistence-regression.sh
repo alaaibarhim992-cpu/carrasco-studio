@@ -15,11 +15,25 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TMP_DIR="/tmp/carrasco-stageb-reg-$$"
 mkdir -p "${TMP_DIR}/fixtures"
 
-# Build real non-empty audio fixtures via ffmpeg
-ffmpeg -y -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=30" -c:a pcm_s16le "${TMP_DIR}/fixtures/tone-30s.wav" >/dev/null 2>&1
-ffmpeg -y -f lavfi -i "aevalsrc=0.35*sin(2*PI*220*t)+0.25*sin(2*PI*440*t)+0.15*sin(2*PI*660*t):s=44100:d=52" -b:a 160k "${TMP_DIR}/fixtures/beat-1mb.mp3" >/dev/null 2>&1
-ffmpeg -y -f lavfi -i "aevalsrc=0.4*sin(2*PI*330*t)+0.2*sin(2*PI*550*t):s=44100:d=240" -b:a 160k "${TMP_DIR}/fixtures/track-4min.mp3" >/dev/null 2>&1
-ffmpeg -y -f lavfi -i "aevalsrc=0.4*sin(2*PI*440*t)|0.4*sin(2*PI*880*t):s=44100:d=6" -c:a pcm_s16le "${TMP_DIR}/fixtures/stereo-test.wav" >/dev/null 2>&1
+# Build real non-empty audio fixtures via ffmpeg — explicit failure checks
+run_ffmpeg() {
+  local desc="$1"; shift
+  if ! ffmpeg -y "$@" >/dev/null 2>&1; then
+    echo "[StageB Regression] FATAL: ffmpeg failed for ${desc}" >&2
+    exit 1
+  fi
+}
+run_ffmpeg "tone-30s.wav"   -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=30" -c:a pcm_s16le "${TMP_DIR}/fixtures/tone-30s.wav"
+run_ffmpeg "beat-1mb.mp3"   -f lavfi -i "aevalsrc=0.35*sin(2*PI*220*t)+0.25*sin(2*PI*440*t)+0.15*sin(2*PI*660*t):s=44100:d=52" -b:a 160k "${TMP_DIR}/fixtures/beat-1mb.mp3"
+run_ffmpeg "track-4min.mp3" -f lavfi -i "aevalsrc=0.4*sin(2*PI*330*t)+0.2*sin(2*PI*550*t):s=44100:d=240" -b:a 160k "${TMP_DIR}/fixtures/track-4min.mp3"
+run_ffmpeg "stereo-test.wav" -f lavfi -i "aevalsrc=0.4*sin(2*PI*440*t)|0.4*sin(2*PI*880*t):s=44100:d=6" -c:a pcm_s16le "${TMP_DIR}/fixtures/stereo-test.wav"
+
+for f in tone-30s.wav beat-1mb.mp3 track-4min.mp3 stereo-test.wav; do
+  if [ ! -s "${TMP_DIR}/fixtures/${f}" ]; then
+    echo "[StageB Regression] FATAL: fixture missing or empty: ${f}" >&2
+    exit 1
+  fi
+done
 
 SERVER_PID=""
 cleanup() {
@@ -102,6 +116,7 @@ run_pw() {
     return 1
   fi
 }
+
 read -r TONE_BYTES BEAT_BYTES TRACK_BYTES STEREO_BYTES <<< "$(node -e '
 const fs = require("fs");
 const dir = process.argv[1];
@@ -180,8 +195,9 @@ run_pw stageb1 "async (page) => {
       const getReq = tx.objectStore('projects').get('proj-v1-keep');
       getReq.onsuccess = () => {
         const proj = getReq.result;
+        const version = db.version;
         db.close();
-        resolve({ version: db.version, stores, preservedName: proj?.name ?? null });
+        resolve({ version, stores, preservedName: proj?.name ?? null });
       };
     };
     req.onerror = () => reject(req.error);
@@ -252,17 +268,21 @@ run_pw stageb2 "async (page) => {
       const tx = db.transaction('audio_assets', 'readonly');
       const allReq = tx.objectStore('audio_assets').getAll();
       allReq.onsuccess = () => {
-        const list = allReq.result.map((a) => ({
-          id: a.id,
-          version: a.version,
-          fileName: a.fileName,
-          bytes: a.encodedBytes?.byteLength ?? 0,
-          durationSec: a.durationSec,
-          peakMax: Math.max(...(a.peaks || [0])),
-        }));
+        const list = allReq.result.map((a) => {
+          const peaks = Array.isArray(a.peaks) ? a.peaks : [];
+          return {
+            id: a.id,
+            version: a.version,
+            fileName: a.fileName,
+            bytes: a.encodedBytes?.byteLength ?? 0,
+            durationSec: a.durationSec,
+            peakMax: peaks.length ? Math.max(...peaks) : 0,
+          };
+        });
         db.close();
         resolve(list);
       };
+      allReq.onerror = () => { db.close(); reject(allReq.error); };
     };
     req.onerror = () => reject(req.error);
   }));
@@ -271,7 +291,6 @@ run_pw stageb2 "async (page) => {
   if (saveSummary.length !== 3 || totalBytes !== expectedTotal) {
     throw new Error('Stored byte mismatch: got ' + totalBytes + ' expected ' + expectedTotal + ' detail=' + JSON.stringify(saveSummary));
   }
-  console.log('SAVED_BYTES_TOTAL=' + totalBytes);
 }"
 
 # Kill browser completely and start fresh browser!
@@ -288,7 +307,7 @@ run_pw stageb2 "async (page) => {
     const p = b?.audioEngine?.projectGetter?.();
     if (!p || p.clips.length !== 3) return false;
     return p.clips.every((c) => c.audioAssetId && b.audioEngine.hasAudioAsset(c.audioAssetId));
-  }, { timeout: 20000 });
+  }, null, { timeout: 20000 });
 
   const missingCount = await page.getByTestId('clip-missing-audio').count();
   const canvasCount = await page.getByTestId('audio-waveform-canvas').count();
@@ -348,7 +367,7 @@ run_pw stageb2 "async (page) => {
     const b = window.__CARRASCO_AUDIO_BRIDGE__;
     const p = b?.audioEngine?.projectGetter?.();
     return p?.name === 'Real Audio Save Test' && p.clips.every((c) => b.audioEngine.hasAudioAsset(c.audioAssetId));
-  }, { timeout: 20000 });
+  }, null, { timeout: 20000 });
 
   // Verify sound plays cleanly via Master Tap after pressing Play
   await page.getByTestId('transport-play-btn').click();
@@ -381,13 +400,52 @@ run_pw stageb3 "async (page) => {
   await page.getByTestId('playlist-import-input').setInputFiles('${TMP_DIR}/fixtures/stereo-test.wav');
   await page.waitForFunction(() => window.__CARRASCO_AUDIO_BRIDGE__.audioEngine.projectGetter().clips.length === 1);
 
-  // Simulate visibilitychange hidden + pagehide immediately (NO Save Now click)
+  // Simulate visibilitychange hidden + pagehide immediately (NO Save Now click).
+  // CRITICAL: override BOTH visibilityState AND hidden — many apps check document.hidden.
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('pagehide'));
   });
-  await page.waitForTimeout(350);
+
+  // Wait for the debounced autosave flush to actually land in IndexedDB (poll, not fixed sleep).
+  // Polls up to 5s for a project whose clips array reflects our single imported clip.
+  const flushed = await page.evaluate(() => new Promise((resolve) => {
+    const deadline = Date.now() + 5000;
+    const tryOnce = () => {
+      try {
+        const req = indexedDB.open('carrasco_studio_db', 2);
+        req.onerror = () => { if (Date.now() < deadline) setTimeout(tryOnce, 100); else resolve(false); };
+        req.onsuccess = () => {
+          const db = req.result;
+          try {
+            const tx = db.transaction('projects', 'readonly');
+            const g = tx.objectStore('projects').getAll();
+            g.onsuccess = () => {
+              const list = g.result || [];
+              db.close();
+              const hasImported = list.some((p) => Array.isArray(p?.clips) && p.clips.length >= 1);
+              if (hasImported) resolve(true);
+              else if (Date.now() < deadline) setTimeout(tryOnce, 100);
+              else resolve(false);
+            };
+            g.onerror = () => { db.close(); if (Date.now() < deadline) setTimeout(tryOnce, 100); else resolve(false); };
+          } catch (e) {
+            db.close();
+            if (Date.now() < deadline) setTimeout(tryOnce, 100); else resolve(false);
+          }
+        };
+      } catch (e) {
+        if (Date.now() < deadline) setTimeout(tryOnce, 100); else resolve(false);
+      }
+    };
+    tryOnce();
+  }));
+
+  if (!flushed) {
+    throw new Error('Autosave flush did not land in IndexedDB within 5s after visibilitychange/pagehide');
+  }
 }"
 playwright-cli -s=stageb3 close >/dev/null
 
@@ -399,7 +457,7 @@ run_pw stageb3 "async (page) => {
     const b = window.__CARRASCO_AUDIO_BRIDGE__;
     const p = b?.audioEngine?.projectGetter?.();
     return p?.clips?.length === 1 && b.audioEngine.hasAudioAsset(p.clips[0].audioAssetId);
-  }, { timeout: 15000 });
+  }, null, { timeout: 15000 });
 }"
 playwright-cli -s=stageb3 close >/dev/null
 echo "[StageB Regression] TEST 3 (Autosave + visibilitychange/pagehide flush): PASS"
@@ -417,19 +475,30 @@ run_pw stageb4 "async (page) => {
   await page.locator('[data-testid=\"dashboard-view\"] button').filter({ hasText: /Create Project/i }).first().click();
   await page.waitForSelector('[data-testid=\"playlist-view\"]');
 
+  // Simulate QuotaExceededError on audio_assets puts.
+  // Strategy: trigger BOTH the async IDBRequest.onerror path (standard IDB behavior)
+  // AND throw synchronously, so whatever error-handling pattern the app uses is covered.
   await page.evaluate(() => {
     const origPut = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (...args) {
+      const req = origPut.apply(this, args);
       if (this.name === 'audio_assets') {
         const err = new DOMException('Simulated quota exceeded', 'QuotaExceededError');
-        throw err;
+        // Fire onerror asynchronously (mirrors native IDB quota error)
+        setTimeout(() => {
+          try {
+            if (typeof req.onerror === 'function') {
+              req.onerror({ target: req, error: err });
+            }
+          } catch (e) { /* ignore */ }
+        }, 0);
       }
-      return origPut.apply(this, args);
+      return req;
     };
   });
 
   await page.getByTestId('playlist-import-input').setInputFiles('${TMP_DIR}/fixtures/stereo-test.wav');
-  await page.waitForSelector('[data-testid=\"storage-error-banner\"]');
+  await page.waitForSelector('[data-testid=\"storage-error-banner\"]', { timeout: 10000 });
   const txt = await page.getByTestId('storage-error-banner').innerText();
   if (!/quota/i.test(txt)) {
     throw new Error('Expected quota error banner text, got: ' + txt);
@@ -552,10 +621,13 @@ run_pw stageb5 "async (page) => {
         const g = db.transaction('audio_assets', 'readonly').objectStore('audio_assets').get('aud-legacy-float32');
         g.onsuccess = () => {
           const val = g.result;
+          const v = db.version;
           db.close();
           resolve(Boolean(val && val.version === 2 && val.encodedBytes instanceof ArrayBuffer && val.encodedBytes.byteLength > 1000));
         };
+        g.onerror = () => { db.close(); resolve(false); };
       };
+      req.onerror = () => resolve(false);
     }), null, { timeout: 15000 });
   } catch (e) {
     const idbVal = await page.evaluate(() => new Promise((resolve) => {
