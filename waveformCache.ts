@@ -1,244 +1,155 @@
-import { AudioAssetRecord } from './types';
+/**
+ * waveformCache.ts
+ * - Audio file validation (mobile-friendly)
+ * - Waveform pyramid / min-max window helpers used by Playlist canvas
+ */
 
-export const SUPPORTED_AUDIO_EXTENSIONS = ['wav', 'mp3', 'ogg', 'm4a', 'flac'] as const;
+import type { AudioAssetRecord } from './types';
 
-export const SUPPORTED_AUDIO_ACCEPT = '.wav,.mp3,.ogg,.m4a,.flac,audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/flac';
+/** Accept string for <input type="file"> — works on Android Chrome / iOS Safari */
+export const SUPPORTED_AUDIO_ACCEPT =
+  'audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac,.webm,.mp4,audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/flac,audio/aac,audio/webm';
 
-const BLOCK_SIZES = [64, 256, 1024, 4096] as const;
+const AUDIO_EXTENSIONS = new Set([
+  'wav',
+  'mp3',
+  'ogg',
+  'm4a',
+  'flac',
+  'aac',
+  'webm',
+  'mp4', // some phones export m4a as .mp4
+]);
 
-interface PeakLevel {
-  blockSize: number;
-  mins: Float32Array;
-  maxs: Float32Array;
+const AUDIO_MIME_PREFIXES = [
+  'audio/',
+  'application/ogg',
+  'video/mp4', // Android sometimes reports m4a this way
+];
+
+/** Explicitly rejected (MIDI / project formats) */
+const REJECTED_EXTENSIONS = new Set([
+  'mid',
+  'midi',
+  'kar',
+  'carrasco',
+  'json',
+  'zip',
+  'rar',
+  '7z',
+]);
+
+function getExtension(name: string): string {
+  const base = (name || '').split(/[/\\]/).pop() || '';
+  const dot = base.lastIndexOf('.');
+  if (dot < 0) return '';
+  return base.slice(dot + 1).toLowerCase().trim();
 }
 
-interface WaveformPyramid {
-  assetId: string;
-  sampleLength: number;
-  sampleRate: number;
-  levels: PeakLevel[];
-}
+export type AudioFileValidation = {
+  valid: boolean;
+  error?: string;
+  extension?: string;
+};
 
-const pyramidCache = new Map<string, WaveformPyramid>();
+/**
+ * Mobile-safe validation:
+ * 1) Reject known non-audio extensions (especially .mid)
+ * 2) Accept by extension
+ * 3) Accept by MIME when extension is missing/empty (common on Android)
+ * 4) Never trust empty type alone when extension is present
+ */
+export function validateAudioFile(file: File | Blob & { name?: string }): AudioFileValidation {
+  const name = (file as File).name || (file as any).name || 'audio';
+  const ext = getExtension(name);
+  const mime = ((file as File).type || '').toLowerCase().trim();
 
-export function validateAudioFile(file: {
-  name: string;
-  type?: string;
-  size?: number;
-}): { valid: boolean; ext: string; error?: string } {
-  const lower = (file.name || '').trim().toLowerCase();
-  const dot = lower.lastIndexOf('.');
-  const ext = dot >= 0 ? lower.slice(dot + 1) : '';
-  const hasSupportedExt = (SUPPORTED_AUDIO_EXTENSIONS as readonly string[]).includes(ext);
-
-  if (!hasSupportedExt) {
-    const mime = (file.type || '').toLowerCase();
-    const supportedMime =
-      mime.includes('wav') ||
-      mime.includes('mpeg') ||
-      mime.includes('mp3') ||
-      mime.includes('ogg') ||
-      mime.includes('mp4') ||
-      mime.includes('m4a') ||
-      mime.includes('flac');
-    if (!supportedMime) {
-      return {
-        valid: false,
-        ext,
-        error: `Unsupported audio format${ext ? ` (.${ext})` : ''}. Supported formats: WAV, MP3, OGG, M4A, FLAC.`,
-      };
-    }
-  }
-
-  if (typeof file.size === 'number' && file.size === 0) {
+  if (REJECTED_EXTENSIONS.has(ext)) {
     return {
       valid: false,
-      ext,
-      error: `Audio file "${file.name}" is empty (0 bytes).`,
+      extension: ext,
+      error: `Unsupported audio format (.${ext}). Supported formats: WAV, MP3, OGG, M4A, FLAC.`,
     };
   }
 
-  return { valid: true, ext };
-}
-
-function buildPeakLevelFromSamples(
-  chL: Float32Array,
-  chR: Float32Array | undefined,
-  blockSize: number
-): PeakLevel {
-  const blocks = Math.max(1, Math.ceil(chL.length / blockSize));
-  const mins = new Float32Array(blocks);
-  const maxs = new Float32Array(blocks);
-  for (let b = 0; b < blocks; b++) {
-    const start = b * blockSize;
-    const end = Math.min(chL.length, start + blockSize);
-    let minV = 1;
-    let maxV = -1;
-    for (let i = start; i < end; i++) {
-      const sL = chL[i];
-      const s = chR ? (sL + chR[i]) * 0.5 : sL;
-      if (s < minV) minV = s;
-      if (s > maxV) maxV = s;
-    }
-    if (start >= end) {
-      minV = 0;
-      maxV = 0;
-    }
-    mins[b] = minV;
-    maxs[b] = maxV;
-  }
-  return { blockSize, mins, maxs };
-}
-
-function buildPeakLevelFromPrev(prev: PeakLevel, blockSize: number): PeakLevel {
-  const ratio = Math.max(1, Math.round(blockSize / prev.blockSize));
-  const blocks = Math.max(1, Math.ceil(prev.mins.length / ratio));
-  const mins = new Float32Array(blocks);
-  const maxs = new Float32Array(blocks);
-  for (let b = 0; b < blocks; b++) {
-    const start = b * ratio;
-    const end = Math.min(prev.mins.length, start + ratio);
-    let minV = 1;
-    let maxV = -1;
-    for (let i = start; i < end; i++) {
-      if (prev.mins[i] < minV) minV = prev.mins[i];
-      if (prev.maxs[i] > maxV) maxV = prev.maxs[i];
-    }
-    if (start >= end) {
-      minV = 0;
-      maxV = 0;
-    }
-    mins[b] = minV;
-    maxs[b] = maxV;
-  }
-  return { blockSize, mins, maxs };
-}
-
-export function getOrBuildWaveformPyramid(asset: AudioAssetRecord): WaveformPyramid | null {
-  const chL = asset.channels?.[0];
-  if (!chL || chL.length === 0) return null;
-  const chR = asset.channels?.[1];
-
-  const existing = pyramidCache.get(asset.id);
-  if (
-    existing &&
-    existing.sampleLength === chL.length &&
-    existing.sampleRate === asset.sampleRate
-  ) {
-    return existing;
+  if (ext && AUDIO_EXTENSIONS.has(ext)) {
+    return { valid: true, extension: ext };
   }
 
-  const levels: PeakLevel[] = [];
-  const base = buildPeakLevelFromSamples(chL, chR, BLOCK_SIZES[0]);
-  levels.push(base);
-  for (let i = 1; i < BLOCK_SIZES.length; i++) {
-    levels.push(buildPeakLevelFromPrev(levels[i - 1], BLOCK_SIZES[i]));
+  if (mime) {
+    const mimeOk = AUDIO_MIME_PREFIXES.some(
+      (p) => mime === p || mime.startsWith(p)
+    );
+    if (mimeOk && !REJECTED_EXTENSIONS.has(ext)) {
+      return { valid: true, extension: ext || undefined };
+    }
   }
 
-  const pyramid: WaveformPyramid = {
-    assetId: asset.id,
-    sampleLength: chL.length,
-    sampleRate: asset.sampleRate,
-    levels,
+  // No extension + empty MIME → still allow if size looks like audio (user picked from Audio folder)
+  if (!ext && !mime && file.size > 256) {
+    return { valid: true };
+  }
+
+  const shown = ext ? `.${ext}` : mime || 'unknown';
+  return {
+    valid: false,
+    extension: ext || undefined,
+    error: `Unsupported audio format (${shown}). Supported formats: WAV, MP3, OGG, M4A, FLAC.`,
   };
-  pyramidCache.set(asset.id, pyramid);
-  return pyramid;
 }
 
-export interface MinMaxWaveformResult {
+/* -------------------------------------------------------------------------- */
+/* Waveform pyramid cache (used by Playlist waveform canvas)                   */
+/* -------------------------------------------------------------------------- */
+
+type WaveformLevel = {
   mins: Float32Array;
   maxs: Float32Array;
-  cols: number;
+  samplesPerPixel: number;
+};
+
+type WaveformPyramid = {
+  sampleRate: number;
+  levels: WaveformLevel[];
+};
+
+const pyramidCache = new Map<string, WaveformPyramid>();
+
+export function clearWaveformCacheEntry(assetId: string): void {
+  pyramidCache.delete(assetId);
 }
 
-/**
- * Computes crisp per-pixel-column min/max waveform amplitudes for an audio clip window
- * (supporting split/trimmed offsets and high-zoom sharp rendering via cached peak pyramids).
- */
-export function computeMinMaxWaveformForWindow(
-  asset: AudioAssetRecord,
-  startOffsetSec: number,
-  windowDurationSec: number,
-  pixelWidth: number
-): MinMaxWaveformResult {
-  const cols = Math.max(1, Math.round(pixelWidth));
-  const mins = new Float32Array(cols);
-  const maxs = new Float32Array(cols);
-
-  const chL = asset.channels?.[0];
-  const chR = asset.channels?.[1];
-  const sr = Math.max(1, asset.sampleRate || 48000);
-  if (!chL || chL.length === 0) {
-    return { mins, maxs, cols };
-  }
-
-  const sampleStart = Math.max(0, Math.min(chL.length - 1, Math.floor(Math.max(0, startOffsetSec) * sr)));
-  const desiredSamples = Math.max(1, Math.round(Math.max(0.001, windowDurationSec) * sr));
-  const sampleEnd = Math.min(chL.length, sampleStart + desiredSamples);
-  const totalWindowSamples = Math.max(1, sampleEnd - sampleStart);
-  const samplesPerCol = totalWindowSamples / cols;
-
-  // Use raw samples when zoomed in enough (< 128 samples per pixel) for razor-sharp transient detail
-  if (samplesPerCol < 128) {
-    for (let x = 0; x < cols; x++) {
-      const s0 = sampleStart + Math.floor(x * samplesPerCol);
-      const s1 = Math.max(s0 + 1, Math.min(sampleEnd, sampleStart + Math.floor((x + 1) * samplesPerCol)));
-      if (s0 >= chL.length) {
-        mins[x] = 0;
-        maxs[x] = 0;
-        continue;
-      }
-      let minV = 1;
-      let maxV = -1;
-      for (let i = s0; i < s1 && i < chL.length; i++) {
-        const val = chR ? (chL[i] + chR[i]) * 0.5 : chL[i];
-        if (val < minV) minV = val;
-        if (val > maxV) maxV = val;
-      }
-      mins[x] = minV;
-      maxs[x] = maxV;
-    }
-    return { mins, maxs, cols };
-  }
-
-  const pyramid = getOrBuildWaveformPyramid(asset);
-  if (!pyramid) return { mins, maxs, cols };
-
-  // Choose highest-resolution pyramid level whose blockSize <= samplesPerCol / 2
-  let chosen = pyramid.levels[0];
-  for (let i = 1; i < pyramid.levels.length; i++) {
-    if (pyramid.levels[i].blockSize <= samplesPerCol * 0.65) {
-      chosen = pyramid.levels[i];
-    }
-  }
-
-  const bs = chosen.blockSize;
-  for (let x = 0; x < cols; x++) {
-    const s0 = sampleStart + x * samplesPerCol;
-    const s1 = sampleStart + (x + 1) * samplesPerCol;
-    const b0 = Math.max(0, Math.floor(s0 / bs));
-    const b1 = Math.max(b0 + 1, Math.min(chosen.mins.length, Math.ceil(s1 / bs)));
-    let minV = 1;
-    let maxV = -1;
-    for (let b = b0; b < b1; b++) {
-      if (chosen.mins[b] < minV) minV = chosen.mins[b];
-      if (chosen.maxs[b] > maxV) maxV = chosen.maxs[b];
-    }
-    if (b0 >= chosen.mins.length) {
-      minV = 0;
-      maxV = 0;
-    }
-    mins[x] = minV;
-    maxs[x] = maxV;
-  }
-
-  return { mins, maxs, cols };
+export function clearAllWaveformCache(): void {
+  pyramidCache.clear();
 }
 
-export function clearWaveformCacheEntry(assetId?: string): void {
-  if (assetId) {
-    pyramidCache.delete(assetId);
-  } else {
-    pyramidCache.clear();
+function buildLevel(channel: Float32Array, samplesPerPixel: number): WaveformLevel {
+  const len = Math.max(1, Math.ceil(channel.length / samplesPerPixel));
+  const mins = new Float32Array(len);
+  const maxs = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const start = i * samplesPerPixel;
+    const end = Math.min(channel.length, start + samplesPerPixel);
+    let mn = 1;
+    let mx = -1;
+    for (let s = start; s < end; s++) {
+      const v = channel[s];
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    if (end <= start) {
+      mn = 0;
+      mx = 0;
+    }
+    mins[i] = mn;
+    maxs[i] = mx;
   }
+  return { mins, maxs, samplesPerPixel };
 }
+
+export function getOrBuildWaveformPyramid(asset: {
+  id: string;
+  sampleRate: number;
+  channels: Float32Array[];
+
+... 
