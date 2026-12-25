@@ -80,6 +80,59 @@ export const INSTRUMENTS: InstrumentCatalogItem[] = INSTRUMENT_REGISTRY.map((def
 
 export const EFFECT_CATALOG: EffectCatalogEntry[] = [
   {
+    type: 'auto-filter',
+    name: 'Auto Filter',
+    nameAr: 'Auto Filter',
+    category: 'eq',
+    params: [
+      { key: 'filterType', label: 'filterType', min: 0, max: 3, step: 0.01, defaultValue: 0 },
+      { key: 'freq', label: 'freq', min: 20, max: 20000, step: 0.01, defaultValue: 120 },
+      { key: 'gain', label: 'gain', min: -12, max: 12, step: 0.01, defaultValue: 6 },
+      { key: 'res', label: 'res', min: 0, max: 100, step: 0.01, defaultValue: 18 },
+      { key: 'q', label: 'q', min: 0.1, max: 10, step: 0.01, defaultValue: 0.71 },
+      { key: 'drive', label: 'drive', min: 0, max: 100, step: 0.01, defaultValue: 12 },
+      { key: 'rate', label: 'rate', min: 0.05, max: 8, step: 0.01, defaultValue: 0.5 },
+      { key: 'depth', label: 'depth', min: 0, max: 100, step: 0.01, defaultValue: 30 },
+    ],
+  },
+  {
+    type: 'resonant-filter',
+    name: 'Resonant Filter',
+    nameAr: 'Resonant Filter',
+    category: 'eq',
+    params: [
+      { key: 'freq', label: 'freq', min: 20, max: 20000, step: 0.01, defaultValue: 1020 },
+      { key: 'res', label: 'res', min: 0, max: 100, step: 0.01, defaultValue: 42 },
+      { key: 'drive', label: 'drive', min: 0, max: 18, step: 0.01, defaultValue: 3.2 },
+      { key: 'mix', label: 'mix', min: 0, max: 100, step: 0.01, defaultValue: 80 },
+    ],
+  },
+  {
+    type: 'wahwah',
+    name: 'WahWah',
+    nameAr: 'WahWah',
+    category: 'eq',
+    params: [
+      { key: 'freq', label: 'freq', min: 300, max: 3000, step: 0.01, defaultValue: 1200 },
+      { key: 'rate', label: 'rate', min: 0.05, max: 8, step: 0.01, defaultValue: 0.4 },
+      { key: 'depth', label: 'depth', min: 0, max: 100, step: 0.01, defaultValue: 65 },
+      { key: 'mix', label: 'mix', min: 0, max: 100, step: 0.01, defaultValue: 100 },
+    ],
+  },
+  {
+    type: 'mb-distortion',
+    name: 'MB Distortion',
+    nameAr: 'MB Distortion',
+    category: 'distortion',
+    params: [
+      { key: 'lowGain', label: 'lowGain', min: -12, max: 12, step: 0.01, defaultValue: -2.4 },
+      { key: 'lowMidGain', label: 'lowMidGain', min: -12, max: 12, step: 0.01, defaultValue: 1.8 },
+      { key: 'highMidGain', label: 'highMidGain', min: -12, max: 12, step: 0.01, defaultValue: 4.2 },
+      { key: 'highGain', label: 'highGain', min: -12, max: 12, step: 0.01, defaultValue: 2.7 },
+      { key: 'drive', label: 'drive', min: 0, max: 100, step: 0.01, defaultValue: 35 },
+    ],
+  },
+  {
     type: 'parametric-eq',
     name: '8-Band Parametric EQ',
     nameAr: 'معادل ترددات 8 نطاقات',

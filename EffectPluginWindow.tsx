@@ -40,6 +40,7 @@ import { EffectInstance, Language, UserPresetRecord } from '../core/types';
 import { useViewportOrientation } from '../hooks/useViewportOrientation';
 import { normalizeNumericDigits } from '../core/numericInput';
 import { RotaryKnob } from './RotaryKnob';
+import { FilterPanel, isFilterPanel } from './FilterPanels';
 import { AutoTunePanel } from './AutoTunePanel';
 import { EffectLiveVisual, hasLiveVisual } from './EffectLiveVisual';
 
@@ -801,6 +802,10 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
 
   const renderSpecializedBody = () => {
     const p = effect.params;
+
+    if (isFilterPanel(effect.type)) {
+      return <FilterPanel effect={effect} onParams={updateParams} onChange={onChange} />;
+    }
 
     if (effect.type === 'autotune') {
       return (

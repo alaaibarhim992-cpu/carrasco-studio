@@ -149,6 +149,10 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'auto-filter'
+  | 'resonant-filter'
+  | 'wahwah'
+  | 'mb-distortion'
   | 'parametric-eq'
   | 'graphic-eq'
   | 'compressor'

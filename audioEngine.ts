@@ -361,6 +361,96 @@ export function buildEffectChain(
     const p = fx.params;
 
     switch (fx.type) {
+      case 'auto-filter':
+      case 'resonant-filter':
+      case 'wahwah': {
+        const type = fx.type;
+        const drive = ctx.createWaveShaper();
+        const filter = ctx.createBiquadFilter();
+        const dry = ctx.createGain();
+        const wet = ctx.createGain();
+        const merge = ctx.createGain();
+        const lfo = ctx.createOscillator();
+        const lfoDepth = ctx.createGain();
+        const apply = (v: Record<string, number>) => {
+          const auto = type === 'auto-filter';
+          const wah = type === 'wahwah';
+          filter.type = auto
+            ? (['lowshelf', 'lowpass', 'highpass', 'bandpass'] as const)[Math.round(v.filterType ?? 0)]
+            : 'bandpass';
+          filter.frequency.value = v.freq ?? (auto ? 120 : wah ? 1200 : 1020);
+          filter.gain.value = v.gain ?? 6;
+          filter.Q.value = wah ? 4 : auto ? (v.q ?? 0.71) + (v.res ?? 18) / 10 : 0.7 + (v.res ?? 42) / 8;
+          const amount = auto ? v.drive ?? 12 : type === 'resonant-filter' ? (v.drive ?? 3.2) * 5 : 0;
+          drive.curve = amount > 0 ? makeSaturationTransferCurve(0, amount) : null;
+          const mix = auto ? 1 : (v.mix ?? (wah ? 100 : 80)) / 100;
+          dry.gain.value = 1 - mix;
+          wet.gain.value = mix;
+          lfo.frequency.value = v.rate ?? (wah ? 0.4 : 0.5);
+          lfoDepth.gain.value = type === 'resonant-filter' ? 0 : ((v.depth ?? (wah ? 65 : 30)) / 100) * 2400;
+        };
+        apply(p);
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(filter.detune);
+        lfo.start();
+        current.connect(dry);
+        dry.connect(merge);
+        current.connect(drive);
+        drive.connect(filter);
+        filter.connect(wet);
+        wet.connect(merge);
+        current = merge;
+        cleanups.push(() => lfo.stop());
+        updaters.set(fx.id, (nextFx) => {
+          apply(nextFx.params);
+          return true;
+        });
+        break;
+      }
+
+      case 'mb-distortion': {
+        const input = current;
+        const merge = ctx.createGain();
+        const keys = ['lowGain', 'lowMidGain', 'highMidGain', 'highGain'];
+        const edges = [0, 150, 800, 4000, 0];
+        const bands = keys.map((_, i) => {
+          let node: AudioNode = input;
+          const pass = (type: BiquadFilterType, freq: number) => {
+            for (let n = 0; n < 2; n++) {
+              const f = ctx.createBiquadFilter();
+              f.type = type;
+              f.frequency.value = freq;
+              f.Q.value = -3;
+              node.connect(f);
+              node = f;
+            }
+          };
+          if (edges[i]) pass('highpass', edges[i]);
+          if (edges[i + 1]) pass('lowpass', edges[i + 1]);
+          const shaper = ctx.createWaveShaper();
+          shaper.oversample = '2x';
+          const gain = ctx.createGain();
+          node.connect(shaper);
+          shaper.connect(gain);
+          gain.connect(merge);
+          return { shaper, gain };
+        });
+        const apply = (v: Record<string, number>) => {
+          const curve = makeSaturationTransferCurve(2, v.drive ?? 35);
+          bands.forEach((band, i) => {
+            band.shaper.curve = curve;
+            band.gain.gain.value = dbToGain(v[keys[i]] ?? [-2.4, 1.8, 4.2, 2.7][i]);
+          });
+        };
+        apply(p);
+        current = merge;
+        updaters.set(fx.id, (nextFx) => {
+          apply(nextFx.params);
+          return true;
+        });
+        break;
+      }
+
       case 'parametric-eq': {
         const bands = extractEq8Bands(p);
         const nodes = bands.map((band) => {
