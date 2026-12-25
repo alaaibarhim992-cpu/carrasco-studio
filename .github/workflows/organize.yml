@@ -1,0 +1,112 @@
+name: Organize repository
+
+on:
+  workflow_dispatch:
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Move files into folders
+        run: |
+          cat > "$RUNNER_TEMP/organize.js" <<'EOF'
+          const fs = require("fs");
+          const path = require("path").posix;
+          const files = fs.readdirSync(".").filter((f) => fs.statSync(f).isFile());
+          const code = files.filter((f) => /\.(tsx?|jsx?)$/.test(f) && !/^(workbox-|sw\.js|registerSW\.js)/.test(f));
+          const key = (f) => path.basename(f).replace(/\.(tsx?|jsx?)$/, "");
+          const byKey = new Map(files.map((f) => [f.endsWith(".css") || f.endsWith(".json") ? f : key(f), f]));
+          const specs = (f) =>
+            [...fs.readFileSync(f, "utf8").matchAll(/(?:from\s*|import\s*\(?\s*|new URL\(\s*|vi\.mock\(\s*)["'](\.{1,2}\/[^"'?#]+)/g)].map((m) => m[1]);
+          const find = (s) => byKey.get(path.basename(s)) || byKey.get(key(s));
+          const dest = new Map();
+          if (byKey.has("main")) dest.set(byKey.get("main"), "src");
+          if (byKey.has("types")) dest.set(byKey.get("types"), "src/core");
+          for (const f of ["server.ts", "vite.config.ts", "eslint.config.js"]) if (files.includes(f)) dest.set(f, ".");
+
+          const spread = () => {
+            const queue = [...dest.keys()];
+            while (queue.length) {
+              const f = queue.shift();
+              if (!code.includes(f)) continue;
+              for (const s of specs(f)) {
+                const t = find(s);
+                if (t && !dest.has(t)) {
+                  dest.set(t, path.dirname(path.join(dest.get(f), s)));
+                  queue.push(t);
+                }
+              }
+            }
+          };
+          spread();
+
+          // files nothing imports (tests and the like): work out their folder from what they import
+          for (const f of code) {
+            if (dest.has(f)) continue;
+            for (const s of specs(f)) {
+              const t = find(s);
+              if (!t || !dest.has(t)) continue;
+              const ups = s.split("/").filter((x) => x === "..").length;
+              const down = path.dirname(s).split("/").filter((x) => x !== ".." && x !== ".");
+              let dir = dest.get(t);
+              if (down.length) dir = dir.split("/").slice(0, -down.length).join("/") || ".";
+              for (let i = 0; i < ups; i++) dir = path.join(dir, "tests");
+              dest.set(f, dir);
+              break;
+            }
+            if (!dest.has(f) && /\.test\./.test(f)) dest.set(f, "src/tests");
+          }
+
+          const fixed = {
+            "Cargo.toml": "src-tauri", "tauri.conf.json": "src-tauri", "build.rs": "src-tauri",
+            "lib.rs": "src-tauri/src", "main.rs": "src-tauri/src", "default.json": "src-tauri/capabilities", "tempoFixtures.ts": "src/core/tests",
+          };
+          for (const f of files) {
+            if (fixed[f]) dest.set(f, fixed[f]);
+            else if (/^verify-.*\.sh$/.test(f)) dest.set(f, "scripts");
+          }
+
+          for (const [f, dir] of dest) {
+            if (dir === "." || dir.startsWith("..")) continue;
+            fs.mkdirSync(dir, { recursive: true });
+            fs.renameSync(f, path.join(dir, f));
+          }
+
+          for (const f of files) if (/filters-update.*\.zip$/.test(f)) fs.rmSync(f);
+
+          // point every relative import at the file's new place
+          const now = (f) => path.join(dest.get(f) || ".", f);
+          const bad = [];
+          for (const f of code) {
+            const from = path.dirname(now(f));
+            let src = fs.readFileSync(now(f), "utf8");
+            src = src.replace(/((?:from\s*|import\s*\(?\s*|new URL\(\s*|vi\.mock\(\s*)["'])(\.{1,2}\/[^"'?#]+)/g, (m, head, s) => {
+              const t = find(s);
+              if (!t) {
+                if (!/\.test\./.test(f)) bad.push(f + " -> " + s);
+                return m;
+              }
+              let rel = path.relative(from, now(t));
+              if (/\.(tsx?|jsx?)$/.test(t) && !/\.(tsx?|jsx?)$/.test(s)) rel = rel.replace(/\.(tsx?|jsx?)$/, "");
+              return head + (rel.startsWith(".") ? rel : "./" + rel);
+            });
+            fs.writeFileSync(now(f), src);
+          }
+          // stop without committing if the app has a broken import
+          if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+          console.log([...dest].map(([f, d]) => d + "/" + f).sort().join("\n"));
+          console.log("Left in root:", files.filter((f) => !dest.has(f)).join(", "));
+          EOF
+          node "$RUNNER_TEMP/organize.js"
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -A
+          git commit -m "Organize files into folders" || echo "Nothing to do"
+          git push
