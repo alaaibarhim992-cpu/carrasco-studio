@@ -153,15 +153,15 @@ export function getAdaptiveSchedulerConfig(isTouchDevice: boolean): {
 } {
   if (isTouchDevice) {
     return {
-      tickIntervalMs: 20,
-      lookaheadSec: 0.18,
-      maxScheduledVoices: 16,
+      tickIntervalMs: 25,
+      lookaheadSec: 0.3,
+      maxScheduledVoices: 64,
     };
   }
   return {
     tickIntervalMs: 20,
     lookaheadSec: 0.14,
-    maxScheduledVoices: 32,
+    maxScheduledVoices: 96,
   };
 }
 
