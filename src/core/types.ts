@@ -149,6 +149,12 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'eq-5'
+  | 'eq-8'
+  | 'biquad-filter'
+  | 'multi-filter'
+  | 'formant-filter'
+  | 'lp-hp'
   | 'auto-filter'
   | 'resonant-filter'
   | 'wahwah'

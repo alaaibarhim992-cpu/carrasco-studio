@@ -61,6 +61,7 @@ import {
   ScheduledEventRegistry,
   trimLatencyCompensationFrames,
 } from './schedulerLogic';
+import { buildProFilter } from './proFilters';
 import {
   ScheduledAudioHandle,
   scheduleDrumHit,
@@ -361,10 +362,26 @@ export function buildEffectChain(
     const p = fx.params;
 
     switch (fx.type) {
+      case 'eq-5':
+      case 'eq-8':
+      case 'biquad-filter':
+      case 'multi-filter':
+      case 'formant-filter':
+      case 'lp-hp':
+      case 'resonant-filter': {
+        const pro = buildProFilter(ctx, current, fx, (amount) => makeSaturationTransferCurve(0, amount));
+        current = pro.out;
+        cleanups.push(pro.stop);
+        updaters.set(fx.id, (nextFx) => {
+          pro.update(nextFx.params);
+          return true;
+        });
+        break;
+      }
+
       case 'auto-filter':
-      case 'resonant-filter':
       case 'wahwah': {
-        const type = fx.type;
+        const type = fx.type as string;
         const drive = ctx.createWaveShaper();
         const filter = ctx.createBiquadFilter();
         const dry = ctx.createGain();
