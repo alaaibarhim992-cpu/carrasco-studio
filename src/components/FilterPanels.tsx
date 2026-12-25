@@ -10,11 +10,11 @@ const TYPE_LABELS = ['Low Shelf', 'Low Pass', 'High Pass', 'Band Pass'];
 export const isFilterPanel = (t: string) =>
   ['auto-filter', 'resonant-filter', 'wahwah', 'mb-distortion'].includes(t);
 
-const T = ({ x, y, s = 18, c = G, a = 'middle', b, children }: {
+export const T = ({ x, y, s = 18, c = G, a = 'middle', b, children }: {
   x: number; y: number; s?: number; c?: string; a?: 'start' | 'middle' | 'end'; b?: boolean; children: React.ReactNode;
 }) => <text x={x} y={y} fontSize={s} fill={c} textAnchor={a} fontWeight={b ? 700 : 400}>{children}</text>;
 
-function drag(e: React.PointerEvent, value: number, min: number, max: number, on: (v: number) => void, log = false) {
+export function drag(e: React.PointerEvent, value: number, min: number, max: number, on: (v: number) => void, log = false) {
   e.preventDefault();
   const y0 = e.clientY;
   const to = (v: number) => (log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min));
@@ -34,8 +34,8 @@ function drag(e: React.PointerEvent, value: number, min: number, max: number, on
   window.addEventListener('pointercancel', up);
 }
 
-function Knob({ x, y, r = 34, v, min, max, on, log }: {
-  x: number; y: number; r?: number; v: number; min: number; max: number; on: (v: number) => void; log?: boolean;
+export function Knob({ x, y, r = 34, v, min, max, on, log, c = O }: {
+  x: number; y: number; r?: number; v: number; min: number; max: number; on: (v: number) => void; log?: boolean; c?: string;
 }) {
   const t = log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min);
   const pt = (deg: number, rad: number) =>
@@ -50,14 +50,14 @@ function Knob({ x, y, r = 34, v, min, max, on, log }: {
     <g style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, v, min, max, on, log)}>
       <circle cx={x} cy={y} r={r + 16} fill="transparent" />
       <path d={arc(135)} fill="none" stroke="#333" strokeWidth={5} />
-      <path d={arc(deg)} fill="none" stroke={O} strokeWidth={5} strokeLinecap="round" />
+      <path d={arc(deg)} fill="none" stroke={c} strokeWidth={5} strokeLinecap="round" />
       <circle cx={x} cy={y} r={r} fill="#2b2b2e" stroke="#555" />
-      <line x1={qx} y1={qy} x2={px} y2={py} stroke={O} strokeWidth={4} strokeLinecap="round" />
+      <line x1={qx} y1={qy} x2={px} y2={py} stroke={c} strokeWidth={4} strokeLinecap="round" />
     </g>
   );
 }
 
-function Graph({ x, y, w, h, f0, f1, db, dbs, ticks }: {
+export function Graph({ x, y, w, h, f0, f1, db, dbs, ticks }: {
   x: number; y: number; w: number; h: number; f0: number; f1: number;
   db: (f: number) => number; dbs: number[]; ticks: number[];
 }) {
@@ -87,7 +87,7 @@ function Graph({ x, y, w, h, f0, f1, db, dbs, ticks }: {
   );
 }
 
-const Meter = ({ x, y, lit }: { x: number; y: number; lit: number }) => (
+export const Meter = ({ x, y, lit }: { x: number; y: number; lit: number }) => (
   <g>{Array.from({ length: 12 }, (_, i) => (
     <rect key={i} x={x} y={y + i * 11} width={30} height={7} fill={i >= 12 - lit ? O : '#333'} />
   ))}</g>
