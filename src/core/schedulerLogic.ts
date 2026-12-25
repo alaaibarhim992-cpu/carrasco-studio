@@ -155,7 +155,7 @@ export function getAdaptiveSchedulerConfig(isTouchDevice: boolean): {
     return {
       tickIntervalMs: 25,
       lookaheadSec: 0.3,
-      maxScheduledVoices: 64,
+      maxScheduledVoices: 48,
     };
   }
   return {

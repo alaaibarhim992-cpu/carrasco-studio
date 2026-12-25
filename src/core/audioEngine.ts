@@ -2331,9 +2331,11 @@ export class CarrascoAudioEngine {
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      // phones need a larger output buffer or playback crackles under load
+      const hint: AudioContextLatencyCategory = this.isTouchDevice() ? 'playback' : 'interactive';
       const opts: AudioContextOptions = sampleRate
-        ? { sampleRate, latencyHint: 'interactive' }
-        : { latencyHint: 'interactive' };
+        ? { sampleRate, latencyHint: hint }
+        : { latencyHint: hint };
       const ctx = new AC(opts);
       this.ctx = ctx;
       audioDiagnostics.recordContextCreated(ctx, 'interactive');
