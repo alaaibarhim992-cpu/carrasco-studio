@@ -279,9 +279,9 @@ export function App() {
       setToastState({
         message:
           lang === 'ar'
-            ? '賷鬲賵賮乇 鬲丨丿賷孬 噩丿賷丿 賱賭 CARRASCO STUDIO.'
+            ? '\u064a\u062a\u0648\u0641\u0631 \u062a\u062d\u062f\u064a\u062b \u062c\u062f\u064a\u062f \u0644\u0640 CARRASCO STUDIO.'
             : 'A new CARRASCO STUDIO update is ready.',
-        actionLabel: lang === 'ar' ? '鬲丨丿賷孬 丕賱丌賳' : 'Reload',
+        actionLabel: lang === 'ar' ? '\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0622\u0646' : 'Reload',
         onAction: () => {
           window.location.reload();
         },
@@ -1503,13 +1503,13 @@ export function App() {
       setPendingTempoPrompt(null);
       const msg = opts?.isAuto
         ? lang === 'ar'
-          ? `鬲賲 囟亘胤 鬲賷賲亘賵 丕賱賲卮乇賵毓 鬲賱賯丕卅賷丕賸 毓賱賶 ${cleanBpm} BPM`
+          ? `\u062a\u0645 \u0636\u0628\u0637 \u062a\u064a\u0645\u0628\u0648 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0639\u0644\u0649 ${cleanBpm} BPM`
           : `Auto-set project tempo to ${cleanBpm} BPM`
         : lang === 'ar'
-        ? `鬲賲 鬲胤亘賷賯 丕賱鬲賷賲亘賵: ${cleanBpm} BPM`
+        ? `\u062a\u0645 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u062a\u064a\u0645\u0628\u0648: ${cleanBpm} BPM`
         : `Project tempo set to ${cleanBpm} BPM`;
       showToast(msg, {
-        actionLabel: lang === 'ar' ? '鬲乇丕噩毓' : 'Undo',
+        actionLabel: lang === 'ar' ? '\u062a\u0631\u0627\u062c\u0639' : 'Undo',
         onAction: handleUndo,
       });
     },
@@ -1558,7 +1558,7 @@ export function App() {
       } catch {
         if (opts.forcePrompt) {
           showToast(
-            lang === 'ar' ? '鬲毓匕乇 鬲丨賱賷賱 鬲賷賲亘賵 賴匕丕 丕賱賲賱賮.' : 'Could not analyze tempo for this audio.'
+            lang === 'ar' ? '\u062a\u0639\u0630\u0631 \u062a\u062d\u0644\u064a\u0644 \u062a\u064a\u0645\u0628\u0648 \u0647\u0630\u0627 \u0627\u0644\u0645\u0644\u0641.' : 'Could not analyze tempo for this audio.'
           );
         }
       }
@@ -1572,7 +1572,7 @@ export function App() {
       if (!asset || !asset.channels?.[0]?.length) {
         showToast(
           lang === 'ar'
-            ? '丕賳鬲馗乇 丕賰鬲賲丕賱 鬲丨賲賷賱 丕賱氐賵鬲 兀賵 兀毓丿 乇亘胤 丕賱賲賱賮.'
+            ? '\u0627\u0646\u062a\u0638\u0631 \u0627\u0643\u062a\u0645\u0627\u0644 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0635\u0648\u062a \u0623\u0648 \u0623\u0639\u062f \u0631\u0628\u0637 \u0627\u0644\u0645\u0644\u0641.'
             : 'Audio is still loading or missing.'
         );
         return;
@@ -1592,7 +1592,7 @@ export function App() {
       if (!asset || !asset.channels?.[0]?.length) {
         showToast(
           lang === 'ar'
-            ? '丕賳鬲馗乇 丕賰鬲賲丕賱 鬲丨賲賷賱 丕賱氐賵鬲 兀賵 兀毓丿 乇亘胤 丕賱賲賱賮.'
+            ? '\u0627\u0646\u062a\u0638\u0631 \u0627\u0643\u062a\u0645\u0627\u0644 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0635\u0648\u062a \u0623\u0648 \u0623\u0639\u062f \u0631\u0628\u0637 \u0627\u0644\u0645\u0644\u0641.'
             : 'Audio is still loading or missing.'
         );
         return;
@@ -1633,10 +1633,10 @@ export function App() {
       const ms = Math.round(safeOffset * 1000);
       showToast(
         lang === 'ar'
-          ? `鬲賲鬲 賲丨丕匕丕丞 丕賱囟乇亘丞 丕賱兀賵賱賶 廿賱賶 丕賱亘丕乇 1 (廿夭丕丨丞 ${ms} ms)`
+          ? `\u062a\u0645\u062a \u0645\u062d\u0627\u0630\u0627\u0629 \u0627\u0644\u0636\u0631\u0628\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 \u0625\u0644\u0649 \u0627\u0644\u0628\u0627\u0631 1 (\u0625\u0632\u0627\u062d\u0629 ${ms} ms)`
           : `Aligned first beat to bar 1 (${ms} ms offset)`,
         {
-          actionLabel: lang === 'ar' ? '鬲乇丕噩毓' : 'Undo',
+          actionLabel: lang === 'ar' ? '\u062a\u0631\u0627\u062c\u0639' : 'Undo',
           onAction: handleUndo,
         }
       );
@@ -1802,7 +1802,7 @@ export function App() {
         };
       });
       showToast(
-        lang === 'ar' ? `鬲賲 廿毓丕丿丞 乇亘胤 丕賱氐賵鬲 "${asset.name}"` : `Relinked audio "${asset.name}"`
+        lang === 'ar' ? `\u062a\u0645 \u0625\u0639\u0627\u062f\u0629 \u0631\u0628\u0637 \u0627\u0644\u0635\u0648\u062a "${asset.name}"` : `Relinked audio "${asset.name}"`
       );
     },
     [commitProject, lang, persistAudioAsset, showToast]
@@ -2214,7 +2214,7 @@ export function App() {
       saveProjectToDb(projectRef.current)
         .then(() => {
           setStorageError('');
-          showToast(lang === 'ar' ? '鬲賲 丨賮馗 丕賱賲卮乇賵毓 賲丨賱賷丕賸' : 'Project saved locally');
+          showToast(lang === 'ar' ? '\u062a\u0645 \u062d\u0641\u0638 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0645\u062d\u0644\u064a\u0627\u064b' : 'Project saved locally');
         })
         .catch((err) => {
           const msg = formatStorageErrorMessage(err, 'Save failed');
@@ -2230,7 +2230,7 @@ export function App() {
       setHistoryFuture([]);
       lastPianoRollInstrumentRef.current = null;
       visitedInstrumentsSincePianoRollRef.current = false;
-      showToast(lang === 'ar' ? '鬲賲 廿賳卮丕亍 賲卮乇賵毓 噩丿賷丿 賮丕乇睾' : 'Created new blank project');
+      showToast(lang === 'ar' ? '\u062a\u0645 \u0625\u0646\u0634\u0627\u0621 \u0645\u0634\u0631\u0648\u0639 \u062c\u062f\u064a\u062f \u0641\u0627\u0631\u063a' : 'Created new blank project');
     },
     onOpenProjects: () => setModalMode('projects'),
     onOpenExport: () => setModalMode('export'),
@@ -2449,7 +2449,7 @@ export function App() {
 
         showToast(
           lang === 'ar'
-            ? `鬲賲 賮鬲丨 氐賮丨丞 亘賷丕賳賵 噩丿賷丿丞 亘氐賵鬲 ${label}`
+            ? `\u062a\u0645 \u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0628\u064a\u0627\u0646\u0648 \u062c\u062f\u064a\u062f\u0629 \u0628\u0635\u0648\u062a ${label}`
             : `Opened new Piano Roll page for ${label}`
         );
       }
@@ -2498,15 +2498,15 @@ export function App() {
     labelAr: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'playlist', label: 'Workspace', labelAr: '賲爻丕丨丞 丕賱毓賲賱', icon: Layers },
-    { id: 'pianoroll', label: 'Piano Roll', labelAr: '亘賷丕賳賵 乇賵賱', icon: Piano },
-    { id: 'mixer', label: 'Mixer', labelAr: '丕賱賲賷賰爻乇', icon: Sliders },
-    { id: 'effects', label: 'Effects', labelAr: '丕賱賲丐孬乇丕鬲', icon: Sparkles },
-    { id: 'library', label: 'Sounds', labelAr: '丕賱兀氐賵丕鬲', icon: FolderOpen },
-    { id: 'instruments', label: 'Instruments', labelAr: '丕賱丌賱丕鬲', icon: Music2 },
-    { id: 'vocals', label: 'Vocals', labelAr: '丕賱鬲爻噩賷賱', icon: Mic },
-    { id: 'sequencer', label: 'Beat Maker', labelAr: '氐丕賳毓 丕賱廿賷賯丕毓', icon: Drum },
-    { id: 'mastering', label: 'Mastering', labelAr: '丕賱賲丕爻鬲乇賷賳睾', icon: Activity },
+    { id: 'playlist', label: 'Workspace', labelAr: '\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644', icon: Layers },
+    { id: 'pianoroll', label: 'Piano Roll', labelAr: '\u0628\u064a\u0627\u0646\u0648 \u0631\u0648\u0644', icon: Piano },
+    { id: 'mixer', label: 'Mixer', labelAr: '\u0627\u0644\u0645\u064a\u0643\u0633\u0631', icon: Sliders },
+    { id: 'effects', label: 'Effects', labelAr: '\u0627\u0644\u0645\u0624\u062b\u0631\u0627\u062a', icon: Sparkles },
+    { id: 'library', label: 'Sounds', labelAr: '\u0627\u0644\u0623\u0635\u0648\u0627\u062a', icon: FolderOpen },
+    { id: 'instruments', label: 'Instruments', labelAr: '\u0627\u0644\u0622\u0644\u0627\u062a', icon: Music2 },
+    { id: 'vocals', label: 'Vocals', labelAr: '\u0627\u0644\u062a\u0633\u062c\u064a\u0644', icon: Mic },
+    { id: 'sequencer', label: 'Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0627\u0644\u0625\u064a\u0642\u0627\u0639', icon: Drum },
+    { id: 'mastering', label: 'Mastering', labelAr: '\u0627\u0644\u0645\u0627\u0633\u062a\u0631\u064a\u0646\u063a', icon: Activity },
   ];
 
   const aiNavItems: Array<{
@@ -2516,12 +2516,12 @@ export function App() {
     badge: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'ai-assistant', label: 'AI Assistant', labelAr: '丕賱賲爻丕毓丿 丕賱匕賰賷', badge: 'AI', icon: Bot },
-    { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '氐丕賳毓 丕賱亘賷鬲', badge: 'AI', icon: Wand2 },
+    { id: 'ai-assistant', label: 'AI Assistant', labelAr: '\u0627\u0644\u0645\u0633\u0627\u0639\u062f \u0627\u0644\u0630\u0643\u064a', badge: 'AI', icon: Bot },
+    { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0627\u0644\u0628\u064a\u062a', badge: 'AI', icon: Wand2 },
     {
       id: 'ai-audio-tools',
       label: 'AI Audio Tools',
-      labelAr: '兀丿賵丕鬲 丕賱氐賵鬲',
+      labelAr: '\u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0635\u0648\u062a',
       badge: 'DSP',
       icon: AudioLines,
     },
@@ -2552,7 +2552,7 @@ export function App() {
     }
     const msg =
       lang === 'ar'
-        ? '鬲毓匕賾乇 賯賮賱 丕賱賵囟毓 丕賱兀賮賯賷 鬲賱賯丕卅賷丕賸. 賷乇噩賶 鬲賮毓賷賱 丕賱鬲丿賵賷乇 丕賱鬲賱賯丕卅賷 賮賷 噩賴丕夭賰 賵鬲丿賵賷乇 丕賱賴丕鬲賮 兀賮賯賷丕賸.'
+        ? '\u062a\u0639\u0630\u0651\u0631 \u0642\u0641\u0644 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0623\u0641\u0642\u064a \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b. \u064a\u0631\u062c\u0649 \u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u062a\u062f\u0648\u064a\u0631 \u0627\u0644\u062a\u0644\u0642\u0627\u0626\u064a \u0641\u064a \u062c\u0647\u0627\u0632\u0643 \u0648\u062a\u062f\u0648\u064a\u0631 \u0627\u0644\u0647\u0627\u062a\u0641 \u0623\u0641\u0642\u064a\u0627\u064b.'
         : 'Could not lock to landscape automatically. Please enable Auto-Rotate on your device and rotate it horizontally.';
 
     const result = await requestLandscapeOrientationLock();
@@ -2668,7 +2668,7 @@ export function App() {
               >
                 <Home className="w-4 h-4 shrink-0" />
                 <span className={viewport.isCompactLandscape ? 'text-[10px] md:text-xs truncate' : 'truncate'}>
-                  {lang === 'ar' ? '丕賱乇卅賷爻賷丞' : 'Home'}
+                  {lang === 'ar' ? '\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629' : 'Home'}
                 </span>
               </button>
 
@@ -2678,7 +2678,7 @@ export function App() {
                     viewport.isCompactLandscape ? 'hidden md:block' : ''
                   } px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--studio-text-muted)]`}
                 >
-                  {lang === 'ar' ? '丕爻鬲賵丿賷賵 丕賱毓賲賱' : 'Studio'}
+                  {lang === 'ar' ? '\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0639\u0645\u0644' : 'Studio'}
                 </div>
                 {dawNavItems.map((item) => {
                   const Icon = item.icon;
@@ -2721,7 +2721,7 @@ export function App() {
                     viewport.isCompactLandscape ? 'hidden md:block' : ''
                   } px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--studio-teal-text)]`}
                 >
-                  {lang === 'ar' ? '兀丿賵丕鬲 丕賱匕賰丕亍' : 'AI Studio'}
+                  {lang === 'ar' ? '\u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0630\u0643\u0627\u0621' : 'AI Studio'}
                 </div>
                 {aiNavItems.map((item) => {
                   const Icon = item.icon;
@@ -2800,7 +2800,7 @@ export function App() {
                     viewport.isCompactLandscape ? 'text-[9.5px] md:text-xs truncate' : 'truncate'
                   }
                 >
-                  {lang === 'ar' ? '丕賱廿毓丿丕丿丕鬲' : 'Settings'}
+                  {lang === 'ar' ? '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a' : 'Settings'}
                 </span>
               </button>
             </div>
@@ -2847,11 +2847,11 @@ export function App() {
               aiNavItems.find((n) => n.id === activeTab)?.[lang === 'ar' ? 'labelAr' : 'label'] ??
               (activeTab === 'settings'
                 ? lang === 'ar'
-                  ? '丕賱廿毓丿丕丿丕鬲'
+                  ? '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a'
                   : 'Settings'
                 : activeTab === 'dashboard'
                 ? lang === 'ar'
-                  ? '丕賱乇卅賷爻賷丞'
+                  ? '\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629'
                   : 'Home'
                 : activeTab)
             }
@@ -3008,7 +3008,7 @@ export function App() {
                       }).project
                   );
                   showToast(
-                    lang === 'ar' ? '鬲賲鬲 丕賱廿囟丕賮丞 廿賱賶 賲爻丕丨丞 丕賱毓賲賱' : 'Added to the Workspace'
+                    lang === 'ar' ? '\u062a\u0645\u062a \u0627\u0644\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644' : 'Added to the Workspace'
                   );
                 }}
                 onImportCustomSample={async (file, laneId) => {
@@ -3213,7 +3213,7 @@ export function App() {
                 }}
                 onNotifyWithUndo={(msg) =>
                   showToast(msg, {
-                    actionLabel: lang === 'ar' ? '鬲乇丕噩毓' : 'Undo',
+                    actionLabel: lang === 'ar' ? '\u062a\u0631\u0627\u062c\u0639' : 'Undo',
                     onAction: handleUndo,
                   })
                 }
@@ -3405,7 +3405,7 @@ export function App() {
                 }}
                 onNotifyWithUndo={(msg) =>
                   showToast(msg, {
-                    actionLabel: lang === 'ar' ? '鬲乇丕噩毓' : 'Undo',
+                    actionLabel: lang === 'ar' ? '\u062a\u0631\u0627\u062c\u0639' : 'Undo',
                     onAction: handleUndo,
                   })
                 }
@@ -3454,7 +3454,7 @@ export function App() {
                 onApproveProposal={(proposal: AIProposal) => {
                   commitProject((prev) => applyAiProposalToProject(prev, proposal));
                   showToast(
-                    lang === 'ar' ? '鬲賲 鬲胤亘賷賯 禺胤丞 丕賱賲爻丕毓丿 毓賱賶 丕賱賲卮乇賵毓' : 'Proposal applied to session'
+                    lang === 'ar' ? '\u062a\u0645 \u062a\u0637\u0628\u064a\u0642 \u062e\u0637\u0629 \u0627\u0644\u0645\u0633\u0627\u0639\u062f \u0639\u0644\u0649 \u0627\u0644\u0645\u0634\u0631\u0648\u0639' : 'Proposal applied to session'
                   );
                 }}
                 onOpenWorkspace={(tab) => navigateTo(tab)}
@@ -3476,7 +3476,7 @@ export function App() {
                   );
                   showToast(
                     lang === 'ar'
-                      ? '鬲賲 廿丿乇丕噩 丕賱亘賷鬲 賮賷 丕賱賲卮乇賵毓'
+                      ? '\u062a\u0645 \u0625\u062f\u0631\u0627\u062c \u0627\u0644\u0628\u064a\u062a \u0641\u064a \u0627\u0644\u0645\u0634\u0631\u0648\u0639'
                       : 'Generated beat inserted into session'
                   );
                 }}
@@ -3609,10 +3609,10 @@ export function App() {
         >
           {(
             [
-              { id: 'dashboard', label: 'Home', labelAr: '丕賱乇卅賷爻賷丞', icon: Home },
-              { id: 'playlist', label: 'Workspace', labelAr: '丕賱毓賲賱', icon: Layers },
-              { id: 'pianoroll', label: 'Piano Roll', labelAr: '亘賷丕賳賵', icon: Piano },
-              { id: 'mixer', label: 'Mixer', labelAr: '丕賱賲賷賰爻乇', icon: Sliders },
+              { id: 'dashboard', label: 'Home', labelAr: '\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629', icon: Home },
+              { id: 'playlist', label: 'Workspace', labelAr: '\u0627\u0644\u0639\u0645\u0644', icon: Layers },
+              { id: 'pianoroll', label: 'Piano Roll', labelAr: '\u0628\u064a\u0627\u0646\u0648', icon: Piano },
+              { id: 'mixer', label: 'Mixer', labelAr: '\u0627\u0644\u0645\u064a\u0643\u0633\u0631', icon: Sliders },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -3642,7 +3642,7 @@ export function App() {
           >
             <MoreHorizontal className="w-4 h-4" />
             <span className="text-[10px] font-medium">
-              {lang === 'ar' ? '丕賱賲夭賷丿' : 'More'}
+              {lang === 'ar' ? '\u0627\u0644\u0645\u0632\u064a\u062f' : 'More'}
             </span>
           </button>
         </nav>
@@ -3662,13 +3662,13 @@ export function App() {
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--studio-text-strong)]">
                 {lang === 'ar'
-                  ? '噩賲賷毓 丕爻鬲賵丿賷賵賴丕鬲 丕賱毓賲賱 賵賲爻丕丨丕鬲 丕賱匕賰丕亍 丕賱丕氐胤賳丕毓賷'
+                  ? '\u062c\u0645\u064a\u0639 \u0627\u0633\u062a\u0648\u062f\u064a\u0648\u0647\u0627\u062a \u0627\u0644\u0639\u0645\u0644 \u0648\u0645\u0633\u0627\u062d\u0627\u062a \u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064a'
                   : 'All Studio Workspaces & AI Tools'}
               </span>
               <button
                 type="button"
                 onClick={() => setPortraitMoreOpen(false)}
-                aria-label={lang === 'ar' ? '廿睾賱丕賯 賯丕卅賲丞 賲爻丕丨丕鬲 丕賱毓賲賱' : 'Close workspaces menu'}
+                aria-label={lang === 'ar' ? '\u0625\u063a\u0644\u0627\u0642 \u0642\u0627\u0626\u0645\u0629 \u0645\u0633\u0627\u062d\u0627\u062a \u0627\u0644\u0639\u0645\u0644' : 'Close workspaces menu'}
                 className="w-8 h-8 rounded-lg bg-[var(--studio-elevated)] flex items-center justify-center shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -3677,19 +3677,19 @@ export function App() {
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  { id: 'playlist', label: 'Workspace', labelAr: '賯丕卅賲丞 丕賱鬲卮睾賷賱', icon: Layers },
-                  { id: 'sequencer', label: 'Beat Maker', labelAr: '氐丕賳毓 丕賱廿賷賯丕毓丕鬲', icon: Drum },
-                  { id: 'pianoroll', label: 'Piano Roll', labelAr: '亘賷丕賳賵 乇賵賱', icon: Piano },
-                  { id: 'mixer', label: 'Mixer & FX', labelAr: '丕賱禺賱丕胤 賵丕賱賲丐孬乇丕鬲', icon: Sliders },
-                  { id: 'vocals', label: 'Vocals', labelAr: '丕賱鬲爻噩賷賱', icon: Mic },
-                  { id: 'library', label: 'Sounds', labelAr: '丕賱兀氐賵丕鬲', icon: FolderOpen },
-                  { id: 'instruments', label: 'Instruments', labelAr: '丕賱丌賱丕鬲', icon: Music2 },
-                  { id: 'effects', label: 'Effects', labelAr: '丕賱鬲兀孬賷乇丕鬲', icon: Sparkles },
-                  { id: 'mastering', label: 'Mastering', labelAr: '丕賱賲丕爻鬲乇賷賳睾', icon: Activity },
-                  { id: 'ai-assistant', label: 'AI Assistant', labelAr: '賲爻丕毓丿 丕賱匕賰丕亍', icon: Bot },
-                  { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '氐丕賳毓 亘賷鬲丕鬲 AI', icon: Wand2 },
-                  { id: 'ai-audio-tools', label: 'AI Audio', labelAr: '兀丿賵丕鬲 氐賵鬲 AI', icon: AudioLines },
-                  { id: 'settings', label: 'Settings', labelAr: '丕賱廿毓丿丕丿丕鬲', icon: Settings },
+                  { id: 'playlist', label: 'Workspace', labelAr: '\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062a\u0634\u063a\u064a\u0644', icon: Layers },
+                  { id: 'sequencer', label: 'Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0627\u0644\u0625\u064a\u0642\u0627\u0639\u0627\u062a', icon: Drum },
+                  { id: 'pianoroll', label: 'Piano Roll', labelAr: '\u0628\u064a\u0627\u0646\u0648 \u0631\u0648\u0644', icon: Piano },
+                  { id: 'mixer', label: 'Mixer & FX', labelAr: '\u0627\u0644\u062e\u0644\u0627\u0637 \u0648\u0627\u0644\u0645\u0624\u062b\u0631\u0627\u062a', icon: Sliders },
+                  { id: 'vocals', label: 'Vocals', labelAr: '\u0627\u0644\u062a\u0633\u062c\u064a\u0644', icon: Mic },
+                  { id: 'library', label: 'Sounds', labelAr: '\u0627\u0644\u0623\u0635\u0648\u0627\u062a', icon: FolderOpen },
+                  { id: 'instruments', label: 'Instruments', labelAr: '\u0627\u0644\u0622\u0644\u0627\u062a', icon: Music2 },
+                  { id: 'effects', label: 'Effects', labelAr: '\u0627\u0644\u062a\u0623\u062b\u064a\u0631\u0627\u062a', icon: Sparkles },
+                  { id: 'mastering', label: 'Mastering', labelAr: '\u0627\u0644\u0645\u0627\u0633\u062a\u0631\u064a\u0646\u063a', icon: Activity },
+                  { id: 'ai-assistant', label: 'AI Assistant', labelAr: '\u0645\u0633\u0627\u0639\u062f \u0627\u0644\u0630\u0643\u0627\u0621', icon: Bot },
+                  { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0628\u064a\u062a\u0627\u062a AI', icon: Wand2 },
+                  { id: 'ai-audio-tools', label: 'AI Audio', labelAr: '\u0623\u062f\u0648\u0627\u062a \u0635\u0648\u062a AI', icon: AudioLines },
+                  { id: 'settings', label: 'Settings', labelAr: '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', icon: Settings },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -3727,11 +3727,11 @@ export function App() {
               <RotateCw className="w-6 h-6 text-[var(--studio-violet-light)]" />
             </div>
             <h2 className="text-base font-bold text-[var(--studio-text-strong)]">
-              {lang === 'ar' ? '賷購賳氐丨 亘丕賱賵囟毓 丕賱兀賮賯賷 賱賱丕爻鬲賵丿賷賵' : 'Landscape Studio Recommended'}
+              {lang === 'ar' ? '\u064a\u064f\u0646\u0635\u062d \u0628\u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0623\u0641\u0642\u064a \u0644\u0644\u0627\u0633\u062a\u0648\u062f\u064a\u0648' : 'Landscape Studio Recommended'}
             </h2>
             <p className="text-xs text-[var(--studio-text-muted)] leading-relaxed">
               {lang === 'ar'
-                ? '兀丿賽乇 賴丕鬲賮賰 兀賮賯賷丕賸 賱賱丨氐賵賱 毓賱賶 賲爻丕丨丞 毓賲賱 兀賵爻毓 賮賷 丕賱賲賷賰爻乇 賵丕賱亘賷丕賳賵 乇賵賱貙 兀賵 賮毓賾賱 賵囟毓 丕賱亘賵乇鬲乇賷賴 賱賱賲鬲丕亘毓丞 賮賵乇丕賸.'
+                ? '\u0623\u062f\u0650\u0631 \u0647\u0627\u062a\u0641\u0643 \u0623\u0641\u0642\u064a\u0627\u064b \u0644\u0644\u062d\u0635\u0648\u0644 \u0639\u0644\u0649 \u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644 \u0623\u0648\u0633\u0639 \u0641\u064a \u0627\u0644\u0645\u064a\u0643\u0633\u0631 \u0648\u0627\u0644\u0628\u064a\u0627\u0646\u0648 \u0631\u0648\u0644\u060c \u0623\u0648 \u0641\u0639\u0651\u0644 \u0648\u0636\u0639 \u0627\u0644\u0628\u0648\u0631\u062a\u0631\u064a\u0647 \u0644\u0644\u0645\u062a\u0627\u0628\u0639\u0629 \u0641\u0648\u0631\u0627\u064b.'
                 : 'Rotate your device horizontally for full mixer faders and piano roll lanes, or enable Portrait Mode below.'}
             </p>
             <div className="flex flex-col gap-2">
@@ -3742,7 +3742,7 @@ export function App() {
                 className="h-11 rounded-xl studio-btn-primary text-xs font-semibold flex items-center justify-center gap-2 touch-hit-44"
               >
                 <RotateCw className="w-4 h-4" />
-                <span>{lang === 'ar' ? '丕賱鬲亘丿賷賱 賱賱賵囟毓 丕賱兀賮賯賷' : 'Switch to Landscape'}</span>
+                <span>{lang === 'ar' ? '\u0627\u0644\u062a\u0628\u062f\u064a\u0644 \u0644\u0644\u0648\u0636\u0639 \u0627\u0644\u0623\u0641\u0642\u064a' : 'Switch to Landscape'}</span>
               </button>
               <button
                 type="button"
@@ -3751,7 +3751,7 @@ export function App() {
                 className="h-11 rounded-xl bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] flex items-center justify-center gap-2 touch-hit-44"
               >
                 <Smartphone className="w-4 h-4 text-[var(--studio-teal-text)]" />
-                <span>{lang === 'ar' ? '丕賱爻賲丕丨 亘賵囟毓 丕賱亘賵乇鬲乇賷賴' : 'Allow Portrait Mode'}</span>
+                <span>{lang === 'ar' ? '\u0627\u0644\u0633\u0645\u0627\u062d \u0628\u0648\u0636\u0639 \u0627\u0644\u0628\u0648\u0631\u062a\u0631\u064a\u0647' : 'Allow Portrait Mode'}</span>
               </button>
             </div>
             {landscapeLockError && (
@@ -3823,7 +3823,7 @@ export function App() {
             setProject(fresh);
             setHistoryPast([]);
             setHistoryFuture([]);
-            showToast(lang === 'ar' ? '鬲賲 廿賳卮丕亍 賲卮乇賵毓 噩丿賷丿 賮丕乇睾' : 'Created new blank project');
+            showToast(lang === 'ar' ? '\u062a\u0645 \u0625\u0646\u0634\u0627\u0621 \u0645\u0634\u0631\u0648\u0639 \u062c\u062f\u064a\u062f \u0641\u0627\u0631\u063a' : 'Created new blank project');
           }}
           onCreateFromTemplate={(tplId) => {
             const fresh = normalizeProjectState(createProjectFromTemplate(tplId));
@@ -3870,7 +3870,7 @@ export function App() {
               }}
               onNotifyWithUndo={(msg) =>
                 showToast(msg, {
-                  actionLabel: lang === 'ar' ? '鬲乇丕噩毓' : 'Undo',
+                  actionLabel: lang === 'ar' ? '\u062a\u0631\u0627\u062c\u0639' : 'Undo',
                   onAction: handleUndo,
                 })
               }
