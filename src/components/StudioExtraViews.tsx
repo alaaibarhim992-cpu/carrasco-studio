@@ -138,7 +138,10 @@ const SPACE_FX = ['ambience', 'dub-delay'];
 
 const UTIL_FX = ['dc-offset', 'simple-amp', 'splitter', 'utility'];
 
+const PITCH_FX = ['detune', 'harmonizer', 'repsycho', 'shepard', 'sub-bass', 'pitch-tracker'];
+
 const FX_FOLDERS = [
+  { id: 'pitchlab', label: 'Pitch Lab', labelAr: 'Pitch Lab' },
   { id: 'utility', label: 'Utility', labelAr: 'Utility' },
   { id: 'spacepro', label: 'Space Pro', labelAr: 'Space Pro' },
   { id: 'modpro', label: 'Modulation Pro', labelAr: 'Modulation Pro' },
@@ -152,7 +155,7 @@ const FX_FOLDERS = [
   { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه' },
 ];
 
-const folderOf = (spec: EffectCatalogEntry) => (UTIL_FX.includes(spec.type) ? 'utility' : SPACE_FX.includes(spec.type) ? 'spacepro' : MOD_FX.includes(spec.type) ? 'modpro' : LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
+const folderOf = (spec: EffectCatalogEntry) => (PITCH_FX.includes(spec.type) ? 'pitchlab' : UTIL_FX.includes(spec.type) ? 'utility' : SPACE_FX.includes(spec.type) ? 'spacepro' : MOD_FX.includes(spec.type) ? 'modpro' : LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
 
 export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
   project: rawProject,
