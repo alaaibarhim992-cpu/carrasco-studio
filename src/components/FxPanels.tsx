@@ -37,7 +37,7 @@ function Dial({ x, y, t, c, v, min, max, log, on }: {
     <g {...hit}>
       <circle cx={x} cy={y} r={52} fill="transparent" />
       <path d={arc(135)} fill="none" stroke="#2c2c30" strokeWidth={6} />
-      <path d={arc(Math.max(-134, deg))} fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" filter="url(#glow)" />
+      <path d={arc(Math.max(-134, deg))} fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" />
       {t === 'guitar-amp'
         ? <g transform={`rotate(${deg} ${x} ${y})`}>
           <path d={`M${x} ${y - 42}C${x + 8} ${y - 24} ${x + 32} ${y - 12} ${x + 30} ${y + 8}A30 30 0 1 1 ${x - 30} ${y + 8}C${x - 32} ${y - 12} ${x - 8} ${y - 24} ${x} ${y - 42}Z`} fill="#ecd3ae" stroke="#7a5c3a" strokeWidth={2} />
@@ -54,7 +54,7 @@ function Art({ t, c }: { t: FxType; c: string }) {
     <g>
       <rect x={780} y={70} width={270} height={95} rx={8} fill="#1b1512" stroke="#8a6a48" strokeWidth={3} />
       <T x={835} y={103} s={24} c="#ecd3ae" b>Carrasco</T><T x={835} y={122} s={11} c="#ecd3ae">GUITAR AMP</T>
-      {[0, 1, 2, 3].map((i) => <rect key={i} x={910 + i * 32} y={82} width={20} height={48} rx={10} fill="#5a0d0d" stroke={c} filter="url(#glow)" />)}
+      {[0, 1, 2, 3].map((i) => <rect key={i} x={910 + i * 32} y={82} width={20} height={48} rx={10} fill="#5a0d0d" stroke={c} />)}
       {Array.from({ length: 11 }, (_, i) => <circle key={i} cx={800 + i * 23} cy={148} r={6} fill="#cbb08a" />)}
       <rect x={770} y={170} width={290} height={140} rx={8} fill="#2a1f17" stroke="#8a6a48" strokeWidth={3} />
       {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <circle key={i} cx={810 + (i % 4) * 70} cy={207 + Math.floor(i / 4) * 66} r={29} fill="#0e0b09" stroke="#5a4533" strokeWidth={4} />)}
@@ -63,7 +63,7 @@ function Art({ t, c }: { t: FxType; c: string }) {
   if (t === 'megaphone') return (
     <g>
       <path d="M800 160L930 75Q985 185 930 295L800 215Z" fill="url(#metal)" stroke={c} strokeWidth={3} />
-      <ellipse cx={942} cy={185} rx={40} ry={112} fill="#111" stroke={c} strokeWidth={10} filter="url(#glow)" />
+      <ellipse cx={942} cy={185} rx={40} ry={112} fill="#111" stroke={c} strokeWidth={10} />
       <ellipse cx={942} cy={185} rx={14} ry={32} fill="url(#metal)" />
       <rect x={755} y={155} width={55} height={65} rx={14} fill="url(#metal)" stroke="#555" />
       <path d="M820 220L850 228L870 310L832 314Z" fill="#222" stroke={c} strokeWidth={2} />
@@ -73,7 +73,7 @@ function Art({ t, c }: { t: FxType; c: string }) {
   return (
     <g transform="rotate(14 915 190)">
       <path d="M865 250V115Q865 65 915 65T965 115V250Z" fill={c} fillOpacity={0.18} stroke="#d9c4ff" strokeWidth={3} />
-      {[120, 145, 170, 195, 220].map((y) => <line key={y} x1={882} x2={948} y1={y} y2={y} stroke={c} strokeWidth={5} filter="url(#glow)" />)}
+      {[120, 145, 170, 195, 220].map((y) => <line key={y} x1={882} x2={948} y1={y} y2={y} stroke={c} strokeWidth={5} />)}
       <path d="M895 100V240M935 100V240" stroke="#8a7aa0" strokeWidth={4} />
       <rect x={855} y={250} width={120} height={24} rx={5} fill="url(#silver)" /><rect x={865} y={274} width={100} height={34} fill="url(#metal)" />
     </g>
@@ -90,7 +90,9 @@ export function FxPanel({ effect, onParams, onChange, full }: {
   const gr = t === 'pro-clipper' ? Math.max(0, p.drive - p.thr) : t === 'pro-comp' ? -p.thr * (1 - 1 / p.ratio) : 0;
   const right = art ? 730 : t === 'pro-clipper' || t === 'pro-comp' ? 950 : t === 'wave-shaper' ? 700 : 1060;
   const L = 40, W = right - L;
-  const glow = (d: string, w = 4) => <path d={d} fill="none" stroke={c} strokeWidth={w} filter="url(#glow)" />;
+  const glow = (d: string, w = 4) => (
+    <g fill="none" stroke={c}><path d={d} strokeWidth={w * 3} opacity={0.18} /><path d={d} strokeWidth={w} /></g>
+  );
   const area = (d: string, base: number) => <path d={`${d}L${right} ${base}L${L} ${base}Z`} fill="url(#fade)" />;
   const dash = (y: number, label: string, col = c) => (
     <g><line x1={L + 130} x2={right} y1={y} y2={y} stroke={col} strokeDasharray="10 8" /><T x={L + 10} y={y + 5} a="start" s={15} c={col}>{label}</T></g>
@@ -105,7 +107,7 @@ export function FxPanel({ effect, onParams, onChange, full }: {
     const fill = (lim: number) => { const [a, b] = body(lim); return `M${a}L${b.split('L').reverse().join('L')}Z`; };
     graph = <>
       <path d={fill(120)} fill="#8884" />
-      <path d={fill(190 - ty)} fill={c} fillOpacity={0.75} stroke={c} filter="url(#glow)" />
+      <path d={fill(190 - ty)} fill={c} fillOpacity={0.75} stroke={c} />
       {dash(78, `CEILING ${p.ceil.toFixed(1)} dB`)}{dash(ty, `THRESHOLD ${p.thr.toFixed(1)} dB`, '#bbb')}
     </>;
   } else if (t === 'pro-comp') {
@@ -139,7 +141,7 @@ export function FxPanel({ effect, onParams, onChange, full }: {
     const d = path(400, (u) => [L + u * W, 150 + env((u * 4 * len) % len) * p.amount * 6.5]);
     graph = <>
       {area(d, 150)}{glow(d)}
-      {[0, 1, 2, 3].map((i) => <line key={i} x1={L + 4 + (i * W) / 4} x2={L + 4 + (i * W) / 4} y1={75} y2={150} stroke={c} strokeWidth={6} filter="url(#glow)" />)}
+      {[0, 1, 2, 3].map((i) => <line key={i} x1={L + 4 + (i * W) / 4} x2={L + 4 + (i * W) / 4} y1={75} y2={150} stroke={c} strokeWidth={6} />)}
       {['1/4', '1/2', '3/4', '1 Bar'].map((s, i) => <T key={s} x={L + ((i + 0.5) * W) / 4} y={303} s={15}>{s}</T>)}
       <T x={right - 12} y={90} a="end" c={c}>{`DUCKING  ${p.amount.toFixed(1)} dB`}</T>
     </>;
@@ -167,7 +169,7 @@ export function FxPanel({ effect, onParams, onChange, full }: {
     };
     const top = path(240, (u) => [L + u * W, 195 - amp(u)]), bot = path(240, (u) => [L + (1 - u) * W, 195 + amp(1 - u)]);
     graph = <>
-      <path d={`${top}L${bot.slice(1)}Z`} fill={c} fillOpacity={0.55} stroke="#f4d0ff" strokeWidth={2} filter="url(#glow)" />
+      <path d={`${top}L${bot.slice(1)}Z`} fill={c} fillOpacity={0.55} stroke="#f4d0ff" strokeWidth={2} />
       <T x={L + 20} y={85} a="start" s={15}>CLEAN</T><T x={L + W / 2} y={85} s={15}>→ SOFT CLIPPING</T><T x={right - 20} y={85} a="end" s={15} c={c}>SATURATED</T>
     </>;
   } else {
@@ -186,12 +188,11 @@ export function FxPanel({ effect, onParams, onChange, full }: {
   const span = t === 'pro-clipper' || t === 'sidechain' ? 830 : t === 'ott' || t === 'megaphone' ? 960 : 1040;
   const step = span / count;
   return (
-    <svg viewBox="0 0 1100 500" direction="ltr" style={{ width: '100%', height: full ? '100%' : 'auto', maxHeight: '100%', display: 'block', userSelect: 'none', background: '#0e0e11', border: `2px solid ${c}`, borderRadius: 22, boxShadow: `0 0 20px ${c}66` }}>
+    <svg viewBox="0 0 1100 500" direction="ltr" style={{ width: '100%', height: full ? '100%' : 'auto', maxHeight: '100%', display: 'block', userSelect: 'none', touchAction: full ? 'none' : 'auto', background: '#0e0e11', border: `2px solid ${c}`, borderRadius: 22 }}>
       <defs>
         <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#55555c" /><stop offset="1" stopColor="#141417" /></linearGradient>
         <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#eef" /><stop offset="1" stopColor="#445" /></linearGradient>
         <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c} stopOpacity="0.6" /><stop offset="1" stopColor={c} stopOpacity="0.05" /></linearGradient>
-        <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1100" height="500"><feDropShadow dx="0" dy="0" stdDeviation="4" floodColor={c} /></filter>
       </defs>
       <circle cx={40} cy={32} r={7} fill={c} /><T x={60} y={38} a="start" b>{spec.name.toUpperCase()}</T>
       <T x={955} y={38} a="end" c={c} b>▼ CARRASCO AUDIO</T>
@@ -226,7 +227,7 @@ export function FxPanel({ effect, onParams, onChange, full }: {
       {t === 'wave-shaper' && <g style={{ cursor: 'pointer' }} onClick={() => set({ mode: (p.mode + 1) % 3 })}>
         <rect x={470} y={14} width={160} height={34} rx={17} fill="#16211c" stroke={c} /><T x={550} y={37} c={c}>{`${spec.modes[p.mode]} ▾`}</T>
       </g>}
-      {t === 'sidechain' && <g fill="none" stroke={c} strokeWidth={14} filter="url(#glow)">
+      {t === 'sidechain' && <g fill="none" stroke={c} strokeWidth={14}>
         <rect x={890} y={400} width={100} height={46} rx={23} transform="rotate(-35 940 423)" /><rect x={945} y={366} width={100} height={46} rx={23} transform="rotate(-35 995 389)" />
       </g>}
     </svg>

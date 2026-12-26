@@ -40,7 +40,7 @@ import { EffectInstance, Language, UserPresetRecord } from '../core/types';
 import { useViewportOrientation } from '../hooks/useViewportOrientation';
 import { normalizeNumericDigits } from '../core/numericInput';
 import { RotaryKnob } from './RotaryKnob';
-import { FilterPanel, isFilterPanel } from './FilterPanels';
+import { FilterPanel, FitPanel, isFilterPanel } from './FilterPanels';
 import { ProPanel } from './ProPanels';
 import { PRO_TYPES } from '../core/proFilters';
 import { AutoTunePanel } from './AutoTunePanel';
@@ -806,11 +806,13 @@ export const EffectPluginWindow: React.FC<EffectPluginWindowProps> = React.memo(
     const p = effect.params;
 
     if (PRO_TYPES.includes(effect.type)) {
-      return <ProPanel effect={effect} onParams={updateParams} onChange={onChange} />;
+      const panel = <ProPanel effect={effect} onParams={updateParams} onChange={onChange} full={!props.previewOnly} />;
+      return props.previewOnly ? panel : <FitPanel>{panel}</FitPanel>;
     }
 
     if (isFilterPanel(effect.type)) {
-      return <FilterPanel effect={effect} onParams={updateParams} onChange={onChange} />;
+      const panel = <FilterPanel effect={effect} onParams={updateParams} onChange={onChange} full={!props.previewOnly} />;
+      return props.previewOnly ? panel : <FitPanel>{panel}</FitPanel>;
     }
 
     if (effect.type === 'autotune') {

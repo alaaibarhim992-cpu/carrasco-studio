@@ -14,6 +14,16 @@ export const T = ({ x, y, s = 18, c = G, a = 'middle', b, children }: {
   x: number; y: number; s?: number; c?: string; a?: 'start' | 'middle' | 'end'; b?: boolean; children: React.ReactNode;
 }) => <text x={x} y={y} fontSize={s} fill={c} textAnchor={a} fontWeight={b ? 700 : 400}>{children}</text>;
 
+// A finger on a control must never be taken over by page scrolling, or the drag stops after one step.
+// Registered once for the whole page, so it works whatever window or wrapper the panel is in.
+if (typeof document !== 'undefined') {
+  const hold = (ev: TouchEvent) => {
+    if (ev.cancelable && ev.target instanceof Element && ev.target.closest('[data-drag]')) ev.preventDefault();
+  };
+  document.addEventListener('touchstart', hold, { passive: false, capture: true });
+  document.addEventListener('touchmove', hold, { passive: false, capture: true });
+}
+
 export function drag(e: React.PointerEvent, value: number, min: number, max: number, on: (v: number) => void, log = false) {
   e.preventDefault();
   const id = e.pointerId, x0 = e.clientX, y0 = e.clientY;
@@ -24,7 +34,7 @@ export function drag(e: React.PointerEvent, value: number, min: number, max: num
   const move = (ev: PointerEvent) => {
     if (ev.pointerId !== id) return;
     // up or right raises the value; one update per screen frame keeps it smooth
-    const t = Math.max(0, Math.min(1, t0 + (ev.clientX - x0 + y0 - ev.clientY) / 260));
+    const t = Math.max(0, Math.min(1, t0 + (ev.clientX - x0 + y0 - ev.clientY) / 160));
     next = Math.round((log ? min * Math.pow(max / min, t) : min + t * (max - min)) * 100) / 100;
     if (!frame) frame = requestAnimationFrame(flush);
   };
@@ -59,7 +69,7 @@ export function useLive(params: Record<string, number>, commit: (p: Record<strin
   const set = (patch: Record<string, number>) => {
     pending.current = { ...pending.current, ...patch };
     setDraft(pending.current);
-    if (!timer.current) timer.current = window.setTimeout(flush, 120);
+    if (!timer.current) timer.current = window.setTimeout(flush, 250);
   };
   return [{ ...params, ...draft }, set] as const;
 }
