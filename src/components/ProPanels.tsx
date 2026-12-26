@@ -4,6 +4,8 @@ import { bandDb, EQ5, EQ8, filterSpec, formants } from '../core/proFilters';
 import { FxPanel } from './FxPanels';
 import { LofiPanel } from './LofiPanels';
 import { isLofi } from '../core/lofiDsp';
+import { ModPanel } from './ModPanels';
+import { isMod } from '../core/modDsp';
 import { isFx } from '../core/fxDsp';
 import { drag, Graph, Knob, Meter, T, useLive } from './FilterPanels';
 
@@ -20,6 +22,7 @@ export function ProPanel({ effect, onParams: commit, onChange, full }: {
   const [band, setBand] = useState(2);
   const [p, onParams] = useLive(effect.params, commit);
   const t = effect.type as string, spec = filterSpec(t, p);
+  if (isMod(t)) return <ModPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   if (isLofi(t)) return <LofiPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   if (isFx(t)) return <FxPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   const accent = ['eq-5', 'biquad-filter', 'formant-filter'].includes(t) ? GOLD : O;
