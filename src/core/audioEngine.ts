@@ -371,6 +371,12 @@ export function buildEffectChain(
       case 'megaphone':
       case 'overdrive':
       case 'wave-shaper':
+      case 'bitcrusher':
+      case 'decimator':
+      case 'degrade':
+      case 'dither':
+      case 'hx-bitcrusher':
+      case 'vinyl':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':

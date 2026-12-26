@@ -149,6 +149,12 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'bitcrusher'
+  | 'decimator'
+  | 'degrade'
+  | 'dither'
+  | 'hx-bitcrusher'
+  | 'vinyl'
   | 'pro-clipper'
   | 'pro-comp'
   | 'ott'
