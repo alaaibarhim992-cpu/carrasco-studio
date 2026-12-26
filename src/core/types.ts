@@ -149,6 +149,10 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'dc-offset'
+  | 'simple-amp'
+  | 'splitter'
+  | 'utility'
   | 'ambience'
   | 'dub-delay'
   | 'auto-pan'

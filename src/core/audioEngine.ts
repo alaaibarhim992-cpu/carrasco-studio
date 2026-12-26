@@ -387,6 +387,10 @@ export function buildEffectChain(
       case 'tremolo':
       case 'ambience':
       case 'dub-delay':
+      case 'dc-offset':
+      case 'simple-amp':
+      case 'splitter':
+      case 'utility':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':
