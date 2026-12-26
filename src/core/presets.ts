@@ -1,6 +1,7 @@
 import { FX_CATALOG } from './fxDsp';
 import { LOFI_CATALOG } from './lofiDsp';
 import { MOD_CATALOG } from './modDsp';
+import { SPACE_CATALOG } from './spaceDsp';
 import {
   Clip,
   DrumLane,
@@ -85,6 +86,7 @@ export const EFFECT_CATALOG: EffectCatalogEntry[] = [
   ...FX_CATALOG,
   ...LOFI_CATALOG,
   ...MOD_CATALOG,
+  ...SPACE_CATALOG,
   {
     type: 'eq-5',
     name: 'Parametric EQ 5',

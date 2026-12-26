@@ -149,6 +149,8 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'ambience'
+  | 'dub-delay'
   | 'auto-pan'
   | 'freq-mod'
   | 'freq-shifter'

@@ -385,6 +385,8 @@ export function buildEffectChain(
       case 'ring-mod':
       case 'tz-flanger':
       case 'tremolo':
+      case 'ambience':
+      case 'dub-delay':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':
