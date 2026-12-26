@@ -149,6 +149,14 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'auto-pan'
+  | 'freq-mod'
+  | 'freq-shifter'
+  | 'hx-dimension'
+  | 'leslie'
+  | 'ring-mod'
+  | 'tz-flanger'
+  | 'tremolo'
   | 'bitcrusher'
   | 'decimator'
   | 'degrade'

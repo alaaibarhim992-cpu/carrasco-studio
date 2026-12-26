@@ -377,6 +377,14 @@ export function buildEffectChain(
       case 'dither':
       case 'hx-bitcrusher':
       case 'vinyl':
+      case 'auto-pan':
+      case 'freq-mod':
+      case 'freq-shifter':
+      case 'hx-dimension':
+      case 'leslie':
+      case 'ring-mod':
+      case 'tz-flanger':
+      case 'tremolo':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':
