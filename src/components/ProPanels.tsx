@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { EffectInstance } from '../core/types';
 import { bandDb, EQ5, EQ8, filterSpec, formants } from '../core/proFilters';
+import { FxPanel } from './FxPanels';
+import { isFx } from '../core/fxDsp';
 import { drag, Graph, Knob, Meter, T } from './FilterPanels';
 
 const O = '#ff8a1f', GOLD = '#f0b45a', BLUE = '#35d0f0', W = '#f2f2f2';
@@ -15,6 +17,7 @@ export function ProPanel({ effect, onParams, onChange, full }: {
 }) {
   const [band, setBand] = useState(2);
   const p = effect.params, t = effect.type as string, spec = filterSpec(t, p);
+  if (isFx(t)) return <FxPanel effect={effect} onParams={onParams} onChange={onChange} full={full} />;
   const accent = ['eq-5', 'biquad-filter', 'formant-filter'].includes(t) ? GOLD : O;
 
   // shorter graph in the plugin window so the controls fit on a phone held sideways
