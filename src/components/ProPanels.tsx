@@ -3,7 +3,7 @@ import { EffectInstance } from '../core/types';
 import { bandDb, EQ5, EQ8, filterSpec, formants } from '../core/proFilters';
 import { FxPanel } from './FxPanels';
 import { isFx } from '../core/fxDsp';
-import { drag, Graph, Knob, Meter, T } from './FilterPanels';
+import { drag, Graph, Knob, Meter, T, useLive } from './FilterPanels';
 
 const O = '#ff8a1f', GOLD = '#f0b45a', BLUE = '#35d0f0', W = '#f2f2f2';
 type P = Record<string, number>;
@@ -12,12 +12,13 @@ const dB = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
 const pct = (v: number) => `${Math.round(v)}%`;
 const TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
-export function ProPanel({ effect, onParams, onChange, full }: {
+export function ProPanel({ effect, onParams: commit, onChange, full }: {
   effect: EffectInstance; onParams: (p: P) => void; onChange: (fx: EffectInstance) => void; full?: boolean;
 }) {
   const [band, setBand] = useState(2);
-  const p = effect.params, t = effect.type as string, spec = filterSpec(t, p);
-  if (isFx(t)) return <FxPanel effect={effect} onParams={onParams} onChange={onChange} full={full} />;
+  const [p, onParams] = useLive(effect.params, commit);
+  const t = effect.type as string, spec = filterSpec(t, p);
+  if (isFx(t)) return <FxPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   const accent = ['eq-5', 'biquad-filter', 'formant-filter'].includes(t) ? GOLD : O;
 
   // shorter graph in the plugin window so the controls fit on a phone held sideways
