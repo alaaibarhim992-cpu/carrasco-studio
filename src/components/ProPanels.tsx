@@ -10,13 +10,15 @@ const dB = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
 const pct = (v: number) => `${Math.round(v)}%`;
 const TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
-export function ProPanel({ effect, onParams, onChange }: {
-  effect: EffectInstance; onParams: (p: P) => void; onChange: (fx: EffectInstance) => void;
+export function ProPanel({ effect, onParams, onChange, full }: {
+  effect: EffectInstance; onParams: (p: P) => void; onChange: (fx: EffectInstance) => void; full?: boolean;
 }) {
   const [band, setBand] = useState(2);
   const p = effect.params, t = effect.type as string, spec = filterSpec(t, p);
   const accent = ['eq-5', 'biquad-filter', 'formant-filter'].includes(t) ? GOLD : O;
 
+  // shorter graph in the plugin window so the controls fit on a phone held sideways
+  const H = full ? 180 : 300, up = `translate(0 ${H - 300})`;
   const K = (x: number, y: number, k: string, label: string, def: number, min: number, max: number,
     fmt: (v: number) => string, log = false, c = accent) => (
     <g key={k}>
@@ -36,13 +38,13 @@ export function ProPanel({ effect, onParams, onChange }: {
     ? 20 * Math.log10(spec.parallel.reduce((a, b) => a + b.g * Math.pow(10, bandDb(b, f) / 20), 1e-6))
     : spec.series.reduce((a, b) => a + bandDb(b, f), 0);
   const graph = (w: number, db = total) => (
-    <Graph x={80} y={100} w={w} h={300} f0={20} f1={20000} db={db} dbs={[12, 6, 0, -6, -12]} ticks={TICKS} />
+    <Graph x={80} y={100} w={w} h={H} f0={20} f1={20000} db={db} dbs={[12, 6, 0, -6, -12]} ticks={TICKS} />
   );
   const dot = (f: number, label: string, i: number, k: string, v: number, w = 960) => {
     const x = 80 + (Math.log(f / 20) / Math.log(1000)) * w;
-    const y = 100 + ((12 - Math.max(-12, Math.min(12, total(f)))) / 24) * 300;
+    const y = 100 + ((12 - Math.max(-12, Math.min(12, total(f)))) / 24) * H;
     return (
-      <g key={label} style={{ touchAction: 'none', cursor: 'pointer' }}
+      <g key={label} data-drag style={{ touchAction: 'none', cursor: 'pointer' }}
         onPointerDown={(e) => { setBand(i); if (k) drag(e, v, -12, 12, (n) => onParams({ [k]: n })); }}>
         <circle cx={x} cy={y} r={26} fill="transparent" />
         <circle cx={x} cy={y} r={13} fill="#201408" stroke={accent} strokeWidth={4} />
@@ -61,11 +63,13 @@ export function ProPanel({ effect, onParams, onChange }: {
       <>
         {graph(960)}
         {spec.series.map((s, i) => dot(s.f, String(i + 1), i, `g${i}`, s.g))}
+        <g transform={up}>
         {Seg(40, 505, 80, ['1', '2', '3', '4', '5'], band, setBand)}
         {K(520, 540, `f${band}`, 'FREQ', EQ5[band] ?? 800, 20, 20000, hz, true)}
         {K(630, 540, `g${band}`, 'GAIN', 0, -12, 12, dB)}
         {K(740, 540, `q${band}`, 'Q', 1.4, 0.1, 10, (v) => v.toFixed(2), true)}
         {Seg(820, 520, 86, ['Lo Shelf', 'Peaking', 'Hi Shelf'], kind, (i) => onParams({ [`t${band}`]: i }))}
+        </g>
       </>
     );
   } else if (t === 'eq-8') {
@@ -74,10 +78,11 @@ export function ProPanel({ effect, onParams, onChange }: {
     body = (
       <>
         {graph(960)}
+        <g transform={up}>
         {EQ8.map((f, i) => {
           const g = p[`g${i}`] ?? 0, x = 65 + i * 105;
           return (
-            <g key={f} style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, g, -12, 12, (n) => onParams({ [`g${i}`]: n }))}>
+            <g key={f} data-drag style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, g, -12, 12, (n) => onParams({ [`g${i}`]: n }))}>
               <rect x={x - 40} y={440} width={80} height={220} fill="transparent" />
               <T x={x} y={462} s={16} c={W}>{f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`}</T>
               <line x1={x} x2={x} y1={485} y2={625} stroke="#555" strokeWidth={5} />
@@ -91,6 +96,7 @@ export function ProPanel({ effect, onParams, onChange }: {
         <g style={{ cursor: 'pointer' }} onClick={() => onParams(Object.fromEntries(EQ8.map((_, i) => [`g${i}`, 0])))}>
           <rect x={940} y={610} width={105} height={40} rx={8} fill="#1b1b1e" stroke="#666" /><T x={992} y={636}>RESET</T>
         </g>
+        </g>
       </>
     );
   } else if (t === 'biquad-filter') {
@@ -102,16 +108,18 @@ export function ProPanel({ effect, onParams, onChange }: {
         {graph(960)}
         {dot(spec.series[0].f, '●', 0, mode > 3 ? 'gain' : '', p.gain ?? 4)}
         {Seg(215, 25, 106, ['LOW PASS', 'HIGH PASS', 'BAND PASS', 'NOTCH', 'PEAKING', 'HI SHELF'], mode, (i) => onParams({ mode: i }))}
+        <g transform={up}>
         {K(160, 540, 'freq', 'FREQ', 1200, 20, 20000, hz, true)}
         {K(420, 540, 'q', 'Q', 0.71, 0.1, 10, (v) => v.toFixed(2), true)}
         {K(680, 540, 'gain', 'GAIN', 4, -12, 12, dB)}
         {K(940, 540, 'mix', 'MIX', 100, 0, 100, pct)}
+        </g>
       </>
     );
   } else if (t === 'multi-filter') {
     title = 'FILTER  •  CUTOFF  •  RESONANCE  •  DRIVE';
     name = 'Filter';
-    const lfo = Array.from({ length: 61 }, (_, i) => `${800 + i * 4},${345 - Math.sin(i / 5) * 35 * ((p.mod ?? 0) / 100)}`).join(' ');
+    const lfo = Array.from({ length: 61 }, (_, i) => `${800 + i * 4},${320 - Math.sin(i / 5) * 18 * ((p.mod ?? 0) / 100)}`).join(' ');
     body = (
       <>
         {graph(660)}
@@ -120,12 +128,14 @@ export function ProPanel({ effect, onParams, onChange }: {
         <T x={785} y={205} a="start">SLOPE</T>
         {Seg(785, 220, 96, ['12 dB', '24 dB', '48 dB'], [12, 24, 48].indexOf(p.slope ?? 24), (i) => onParams({ slope: [12, 24, 48][i] }))}
         <T x={800} y={295} a="start" s={15}>MODULATION</T><polyline points={lfo} fill="none" stroke={O} strokeWidth={3} />
+        <g transform={up}>
         {K(90, 540, 'freq', 'CUTOFF', 1240, 20, 20000, hz, true)}
         {K(270, 540, 'res', 'RESONANCE', 40, 0, 100, pct)}
         {K(450, 540, 'drive', 'DRIVE', 0, 0, 18, dB)}
         {K(630, 540, 'mix', 'MIX', 100, 0, 100, pct)}
         {K(810, 540, 'mod', 'MOD', 0, 0, 100, pct)}
         {K(990, 540, 'rate', 'RATE', 0.5, 0.05, 10, (v) => `${v.toFixed(2)} Hz`, true)}
+        </g>
       </>
     );
   } else if (t === 'formant-filter') {
@@ -137,6 +147,7 @@ export function ProPanel({ effect, onParams, onChange }: {
         {graph(960)}
         {fs.map((f, i) => dot(f, `F${i + 1}`, i, '', 0))}
         <T x={1040} y={88} a="end" c={GOLD} s={16}>{fs.map((f, i) => `F${i + 1} ${Math.round(f)} Hz`).join('    ')}</T>
+        <g transform={up}>
         <T x={60} y={470} a="start">VOWEL MORPH</T>
         <rect x={50} y={490} width={520} height={90} rx={45} fill="#1a1206" stroke={GOLD} />
         <circle cx={110 + v * 100} cy={535} r={38} fill="none" stroke={GOLD} strokeWidth={4} />
@@ -148,6 +159,7 @@ export function ProPanel({ effect, onParams, onChange }: {
         {K(690, 540, 'shift', 'SHIFT', 0, -12, 12, (n) => `${n.toFixed(1)} st`)}
         {K(840, 540, 'res', 'RESONANCE', 68, 0, 100, pct)}
         {K(990, 540, 'mix', 'MIX', 100, 0, 100, pct)}
+        </g>
       </>
     );
   } else if (t === 'lp-hp') {
@@ -166,8 +178,10 @@ export function ProPanel({ effect, onParams, onChange }: {
       <>
         {graph(960, half(0))}
         <g style={{ filter: 'hue-rotate(165deg)' }}>{graph(960, half(4))}</g>
+        <g transform={up}>
         {side(70, 'lp', 'LOW PASS', 8000, 18, 12, O)}
         {side(650, 'hp', 'HIGH PASS', 90, 12, 24, BLUE)}
+        </g>
       </>
     );
   } else {
@@ -179,17 +193,19 @@ export function ProPanel({ effect, onParams, onChange }: {
         {[0, 1, 2].map((i) => <ellipse key={i} cx={915} cy={290} rx={130 - i * 14} ry={38 - i * 7} fill="none" stroke={O} opacity={0.6} />)}
         <path d="M800 290C870 290 885 120 915 120S960 290 1030 290" fill="url(#pp)" stroke={O} strokeWidth={4} />
         {Seg(775, 370, 96, ['LOWPASS', 'BANDPASS', 'HIGHPASS'], Math.round(p.mode ?? 1), (i) => onParams({ mode: i }))}
+        <g transform={up}>
         {K(150, 540, 'freq', 'FREQ', 1020, 20, 20000, hz, true)}
         {K(370, 540, 'res', 'RES', 42, 0, 100, pct)}
         {K(590, 540, 'drive', 'DRIVE', 3.2, 0, 18, dB)}
         {K(810, 540, 'mix', 'MIX', 80, 0, 100, pct)}
         <T x={1000} y={485}>OUT</T><Meter x={985} y={500} lit={5} />
+        </g>
       </>
     );
   }
 
   return (
-    <svg viewBox="0 0 1100 800" direction="ltr" style={{ width: '100%', height: 'auto', userSelect: 'none', background: '#0f0f11', border: `2px solid ${accent}`, borderRadius: 20, boxShadow: `0 0 18px ${accent}55` }}>
+    <svg viewBox={full ? (t === 'biquad-filter' ? '0 0 1100 570' : '0 70 1100 500') : '0 0 1100 800'} direction="ltr" style={{ width: '100%', height: 'auto', display: 'block', flexShrink: 0, userSelect: 'none', background: '#0f0f11', border: `2px solid ${accent}`, borderRadius: 20, boxShadow: `0 0 18px ${accent}55` }}>
       <defs>
         <linearGradient id="pp" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={accent} stopOpacity="0.7" /><stop offset="1" stopColor={accent} stopOpacity="0" />

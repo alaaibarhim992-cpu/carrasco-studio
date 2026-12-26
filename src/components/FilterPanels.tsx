@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EffectInstance } from '../core/types';
 
 const O = '#ff7414', G = '#a9a9ad', W = '#f2f2f2';
@@ -16,15 +16,21 @@ export const T = ({ x, y, s = 18, c = G, a = 'middle', b, children }: {
 
 export function drag(e: React.PointerEvent, value: number, min: number, max: number, on: (v: number) => void, log = false) {
   e.preventDefault();
-  const y0 = e.clientY;
+  const id = e.pointerId, x0 = e.clientX, y0 = e.clientY;
   const to = (v: number) => (log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min));
   const t0 = to(value);
+  let next = value, frame = 0;
+  const flush = () => { frame = 0; on(next); };
   const move = (ev: PointerEvent) => {
-    const t = Math.max(0, Math.min(1, t0 + (y0 - ev.clientY) / 160));
-    const v = log ? min * Math.pow(max / min, t) : min + t * (max - min);
-    on(Math.round(v * 100) / 100);
+    if (ev.pointerId !== id) return;
+    // up or right raises the value; one update per screen frame keeps it smooth
+    const t = Math.max(0, Math.min(1, t0 + (ev.clientX - x0 + y0 - ev.clientY) / 260));
+    next = Math.round((log ? min * Math.pow(max / min, t) : min + t * (max - min)) * 100) / 100;
+    if (!frame) frame = requestAnimationFrame(flush);
   };
-  const up = () => {
+  const up = (ev: PointerEvent) => {
+    if (ev.pointerId !== id) return;
+    if (frame) { cancelAnimationFrame(frame); flush(); }
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
@@ -32,6 +38,21 @@ export function drag(e: React.PointerEvent, value: number, min: number, max: num
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
+}
+
+/** Lets the panel fill the window width, and stops the page scrolling while a control is dragged. */
+export function FitPanel({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const block = (ev: TouchEvent) => {
+      if ((ev.target as Element).closest('[data-drag]')) ev.preventDefault();
+    };
+    el.addEventListener('touchstart', block, { passive: false });
+    return () => el.removeEventListener('touchstart', block);
+  }, []);
+  return <div ref={ref} style={{ flex: '1 1 0', minHeight: 0, width: '100%', overflowY: 'auto' }}>{children}</div>;
 }
 
 export function Knob({ x, y, r = 34, v, min, max, on, log, c = O }: {
@@ -47,7 +68,7 @@ export function Knob({ x, y, r = 34, v, min, max, on, log, c = O }: {
   const deg = -135 + Math.max(0.001, Math.min(1, t)) * 270;
   const [px, py] = pt(deg, r - 6), [qx, qy] = pt(deg, r / 3);
   return (
-    <g style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, v, min, max, on, log)}>
+    <g data-drag style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, v, min, max, on, log)}>
       <circle cx={x} cy={y} r={r + 16} fill="transparent" />
       <path d={arc(135)} fill="none" stroke="#333" strokeWidth={5} />
       <path d={arc(deg)} fill="none" stroke={c} strokeWidth={5} strokeLinecap="round" />
@@ -180,7 +201,7 @@ function Wah({ p, set, on, toggle }: { p: P; set: Set_; on: boolean; toggle: () 
       <circle cx={px} cy={125 + ((12 - db(500)) / 24) * 290} r={11} fill={O} stroke="#ffd2a8" strokeWidth={3} />
       <T x={410} y={485}>FREQUENCY (Hz)</T>
       <T x={705} y={125}>HIGH</T><T x={705} y={425}>LOW</T>
-      <g style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, freq, 300, 3000, (v) => set({ freq: v }), true)}>
+      <g data-drag style={{ touchAction: 'none', cursor: 'ns-resize' }} onPointerDown={(e) => drag(e, freq, 300, 3000, (v) => set({ freq: v }), true)}>
         <rect x={680} y={140} width={50} height={260} fill="transparent" />
         <line x1={705} x2={705} y1={145} y2={395} stroke="#777" strokeWidth={4} />
         <rect x={690} y={385 - pos * 240} width={30} height={20} rx={3} fill={O} />
@@ -245,19 +266,20 @@ function MbDist({ p, set }: { p: P; set: Set_ }) {
       {['MULTIBAND DISTORTION', 'DRIVE & PER-BAND GAIN', 'ANALOG-STYLE SOUND'].map((s, i) => (
         <g key={s}><T x={720} y={608 + i * 40} c={O}>◆</T><T x={750} y={608 + i * 40} a="start" b>{s}</T></g>
       ))}
-      <T x={760} y={730}>DRIVE {Math.round(p.drive ?? 35)}%</T>
-      <Knob x={880} y={723} r={12} v={p.drive ?? 35} min={0} max={100} on={(v) => set({ drive: v })} />
+      <T x={500} y={50}>DRIVE {Math.round(p.drive ?? 35)}%</T>
+      <Knob x={620} y={44} r={18} v={p.drive ?? 35} min={0} max={100} on={(v) => set({ drive: v })} />
     </>
   );
 }
 
-export function FilterPanel({ effect, onParams, onChange }: {
-  effect: EffectInstance; onParams: Set_; onChange: (fx: EffectInstance) => void;
+export function FilterPanel({ effect, onParams, onChange, full }: {
+  effect: EffectInstance; onParams: Set_; onChange: (fx: EffectInstance) => void; full?: boolean;
 }) {
   const p = effect.params;
   return (
-    <svg viewBox={`0 0 1100 ${effect.type === 'mb-distortion' ? 750 : effect.type === 'auto-filter' ? 600 : 670}`} direction="ltr"
-      style={{ width: '100%', height: 'auto', background: '#121214', borderRadius: 16, border: '1px solid #3a3a3d', userSelect: 'none' }}>
+    <svg viewBox={full ? (effect.type === 'auto-filter' ? '0 25 1100 370' : effect.type === 'wahwah' ? '0 80 1100 465' : '0 0 1100 560')
+      : `0 0 1100 ${effect.type === 'mb-distortion' ? 750 : effect.type === 'auto-filter' ? 600 : 670}`} direction="ltr"
+      style={{ width: '100%', height: 'auto', display: 'block', flexShrink: 0, background: '#121214', borderRadius: 16, border: '1px solid #3a3a3d', userSelect: 'none' }}>
       <defs>
         <linearGradient id="fp-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={O} stopOpacity="0.45" /><stop offset="1" stopColor={O} stopOpacity="0" />
