@@ -132,7 +132,10 @@ const FILTER_FX = ['auto-filter', 'resonant-filter', 'wahwah', 'biquad-filter', 
 
 const LOFI_FX = ['bitcrusher', 'decimator', 'degrade', 'dither', 'hx-bitcrusher', 'vinyl'];
 
+const MOD_FX = ['auto-pan', 'freq-mod', 'freq-shifter', 'hx-dimension', 'leslie', 'ring-mod', 'tz-flanger', 'tremolo'];
+
 const FX_FOLDERS = [
+  { id: 'modpro', label: 'Modulation Pro', labelAr: 'Modulation Pro' },
   { id: 'lofi', label: 'Lo-Fi', labelAr: 'Lo-Fi' },
   { id: 'filters', label: 'Filters', labelAr: 'الفلاتر' },
   { id: 'eq', label: 'EQ', labelAr: 'معادل الترددات' },
@@ -143,7 +146,7 @@ const FX_FOLDERS = [
   { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه' },
 ];
 
-const folderOf = (spec: EffectCatalogEntry) => (LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
+const folderOf = (spec: EffectCatalogEntry) => (MOD_FX.includes(spec.type) ? 'modpro' : LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
 
 export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
   project: rawProject,
