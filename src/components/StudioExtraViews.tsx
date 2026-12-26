@@ -130,7 +130,10 @@ const InstalledVst3List: React.FC<{ isArabic: boolean; query: string }> = ({ isA
 
 const FILTER_FX = ['auto-filter', 'resonant-filter', 'wahwah', 'biquad-filter', 'multi-filter', 'formant-filter', 'lp-hp'];
 
+const LOFI_FX = ['bitcrusher', 'decimator', 'degrade', 'dither', 'hx-bitcrusher', 'vinyl'];
+
 const FX_FOLDERS = [
+  { id: 'lofi', label: 'Lo-Fi', labelAr: 'Lo-Fi' },
   { id: 'filters', label: 'Filters', labelAr: 'الفلاتر' },
   { id: 'eq', label: 'EQ', labelAr: 'معادل الترددات' },
   { id: 'dynamics', label: 'Dynamics', labelAr: 'الديناميكس' },
@@ -140,7 +143,7 @@ const FX_FOLDERS = [
   { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه' },
 ];
 
-const folderOf = (spec: EffectCatalogEntry) => (FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
+const folderOf = (spec: EffectCatalogEntry) => (LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
 
 export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
   project: rawProject,
