@@ -149,6 +149,12 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'detune'
+  | 'harmonizer'
+  | 'repsycho'
+  | 'shepard'
+  | 'sub-bass'
+  | 'pitch-tracker'
   | 'dc-offset'
   | 'simple-amp'
   | 'splitter'

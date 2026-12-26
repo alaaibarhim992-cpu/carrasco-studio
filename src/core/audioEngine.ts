@@ -391,6 +391,12 @@ export function buildEffectChain(
       case 'simple-amp':
       case 'splitter':
       case 'utility':
+      case 'detune':
+      case 'harmonizer':
+      case 'repsycho':
+      case 'shepard':
+      case 'sub-bass':
+      case 'pitch-tracker':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':
