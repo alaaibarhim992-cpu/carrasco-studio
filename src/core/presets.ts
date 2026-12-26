@@ -1,3 +1,4 @@
+import { FX_CATALOG } from './fxDsp';
 import {
   Clip,
   DrumLane,
@@ -79,6 +80,7 @@ export const INSTRUMENTS: InstrumentCatalogItem[] = INSTRUMENT_REGISTRY.map((def
 }));
 
 export const EFFECT_CATALOG: EffectCatalogEntry[] = [
+  ...FX_CATALOG,
   {
     type: 'eq-5',
     name: 'Parametric EQ 5',

@@ -362,6 +362,15 @@ export function buildEffectChain(
     const p = fx.params;
 
     switch (fx.type) {
+      case 'pro-clipper':
+      case 'pro-comp':
+      case 'ott':
+      case 'sidechain':
+      case 'exciter':
+      case 'guitar-amp':
+      case 'megaphone':
+      case 'overdrive':
+      case 'wave-shaper':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':

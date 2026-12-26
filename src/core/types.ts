@@ -149,6 +149,15 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'pro-clipper'
+  | 'pro-comp'
+  | 'ott'
+  | 'sidechain'
+  | 'exciter'
+  | 'guitar-amp'
+  | 'megaphone'
+  | 'overdrive'
+  | 'wave-shaper'
   | 'eq-5'
   | 'eq-8'
   | 'biquad-filter'
