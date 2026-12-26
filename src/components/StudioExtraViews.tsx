@@ -32,12 +32,10 @@ import { readStudioCanvasPalette, useStudioThemeSignal } from '../core/theme';
 import {
   createEffectInstance,
   EFFECT_CATALOG,
-  EFFECT_CATEGORIES,
   MASTER_PRESETS,
 } from '../core/presets';
 import {
   EffectCatalogEntry,
-  EffectCategory,
   EffectInstance,
   Language,
   ProjectState,
@@ -130,6 +128,20 @@ const InstalledVst3List: React.FC<{ isArabic: boolean; query: string }> = ({ isA
   );
 };
 
+const FILTER_FX = ['auto-filter', 'resonant-filter', 'wahwah', 'biquad-filter', 'multi-filter', 'formant-filter', 'lp-hp'];
+
+const FX_FOLDERS = [
+  { id: 'filters', label: 'Filters', labelAr: 'الفلاتر' },
+  { id: 'eq', label: 'EQ', labelAr: 'معادل الترددات' },
+  { id: 'dynamics', label: 'Dynamics', labelAr: 'الديناميكس' },
+  { id: 'time', label: 'Time/Space', labelAr: 'الزمن والمساحة' },
+  { id: 'modulation', label: 'Modulation', labelAr: 'التعديل' },
+  { id: 'vocal', label: 'Vocal', labelAr: 'الفوكال' },
+  { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه' },
+];
+
+const folderOf = (spec: EffectCatalogEntry) => (FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
+
 export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
   project: rawProject,
   lang,
@@ -145,8 +157,8 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
     project.tracks.length === 0 ? 'unset' : 'track'
   );
   const [pendingSpec, setPendingSpec] = useState<EffectCatalogEntry | null>(null);
-  const [catFilter, setCatFilter] = useState<'all' | EffectCategory>('all');
   const [fxSearch, setFxSearch] = useState('');
+  const [folder, setFolder] = useState<string | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [rememberedBypassByTarget, setRememberedBypassByTarget] = useState<
     Record<string, string[]>
@@ -241,7 +253,10 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
     commitChain(nextEffects);
   };
 
-  const catalogItems = filterCatalogEffects(EFFECT_CATALOG, fxSearch, catFilter);
+  const searching = fxSearch.trim() !== '';
+  const catalogItems = filterCatalogEffects(EFFECT_CATALOG, fxSearch, 'all').filter(
+    (spec) => searching || folderOf(spec) === folder
+  );
 
   return (
     <div
@@ -466,42 +481,25 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
         )}
       </div>
 
-      {/* Search & 6 Category Filters */}
+      {/* Folder path & search */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          className="flex items-center gap-1.5 flex-wrap"
-          role="tablist"
-          aria-label={lang === 'ar' ? 'تصنيفات المؤثرات' : 'Effect Categories'}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={catFilter === 'all'}
-            onClick={() => setCatFilter('all')}
-            className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-              catFilter === 'all'
-                ? 'bg-[var(--studio-teal)] text-[var(--studio-teal-contrast)]'
-                : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)]'
-            }`}
-          >
-            {lang === 'ar' ? `الكل (${EFFECT_CATALOG.length})` : `All (${EFFECT_CATALOG.length})`}
-          </button>
-          {EFFECT_CATEGORIES.map((cat) => (
+        <div className="flex items-center gap-2">
+          {folder && !searching && (
             <button
-              key={cat.id}
               type="button"
-              role="tab"
-              aria-selected={catFilter === cat.id}
-              onClick={() => setCatFilter(cat.id)}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-                catFilter === cat.id
-                  ? 'bg-[var(--studio-teal)] text-[var(--studio-teal-contrast)]'
-                  : 'bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:text-[var(--studio-text-strong)]'
-              }`}
+              data-testid="effects-folder-back"
+              onClick={() => setFolder(null)}
+              className="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-strong)]"
             >
-              {lang === 'ar' ? cat.labelAr : cat.label}
+              {lang === 'ar' ? '→ رجوع' : '← Back'}
             </button>
-          ))}
+          )}
+          <span className="text-sm font-bold text-[var(--studio-text-strong)]">
+            {searching
+              ? lang === 'ar' ? 'نتائج البحث' : 'Search results'
+              : FX_FOLDERS.find((f) => f.id === folder)?.[lang === 'ar' ? 'labelAr' : 'label'] ??
+                (lang === 'ar' ? 'مجلدات المؤثرات' : 'Effect folders')}
+          </span>
         </div>
 
         <input
@@ -516,6 +514,28 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
       </div>
 
       {IS_WINDOWS_APP && <InstalledVst3List isArabic={lang === 'ar'} query={fxSearch} />}
+
+      {!folder && !searching && (
+        <div data-testid="effects-folders" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+          {FX_FOLDERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              data-testid={`effects-folder-${f.id}`}
+              onClick={() => setFolder(f.id)}
+              className="min-h-[104px] p-3 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] flex flex-col items-center justify-center gap-1"
+            >
+              <span className="text-3xl" aria-hidden="true">📁</span>
+              <span className="text-sm font-bold text-[var(--studio-text-strong)]">
+                {lang === 'ar' ? f.labelAr : f.label}
+              </span>
+              <span className="text-xs text-[var(--studio-text-muted)]">
+                {EFFECT_CATALOG.filter((spec) => folderOf(spec) === f.id).length}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Plugin Cards Grid (responsive 150px+ DSP visual cards) */}
       <div
@@ -532,7 +552,7 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
             onSelect={handleCardSelect}
           />
         ))}
-        {catalogItems.length === 0 && (
+        {searching && catalogItems.length === 0 && (
           <div className="col-span-full text-center text-xs text-[var(--studio-text-muted)] py-8">
             {lang === 'ar'
               ? `لم يتم العثور على مؤثرات مطابقة لـ "${fxSearch}".`

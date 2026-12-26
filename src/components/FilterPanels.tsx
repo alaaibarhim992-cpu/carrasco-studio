@@ -279,7 +279,7 @@ export function FilterPanel({ effect, onParams, onChange, full }: {
   return (
     <svg viewBox={full ? (effect.type === 'auto-filter' ? '0 25 1100 370' : effect.type === 'wahwah' ? '0 80 1100 465' : '0 0 1100 560')
       : `0 0 1100 ${effect.type === 'mb-distortion' ? 750 : effect.type === 'auto-filter' ? 600 : 670}`} direction="ltr"
-      style={{ width: '100%', height: 'auto', display: 'block', flexShrink: 0, background: '#121214', borderRadius: 16, border: '1px solid #3a3a3d', userSelect: 'none' }}>
+      style={{ width: '100%', height: full ? 'auto' : '100%', display: 'block', flexShrink: 0, background: '#121214', borderRadius: 16, border: '1px solid #3a3a3d', userSelect: 'none' }}>
       <defs>
         <linearGradient id="fp-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={O} stopOpacity="0.45" /><stop offset="1" stopColor={O} stopOpacity="0" />

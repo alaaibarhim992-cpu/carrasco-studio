@@ -205,7 +205,7 @@ export function ProPanel({ effect, onParams, onChange, full }: {
   }
 
   return (
-    <svg viewBox={full ? (t === 'biquad-filter' ? '0 0 1100 570' : '0 70 1100 500') : '0 0 1100 800'} direction="ltr" style={{ width: '100%', height: 'auto', display: 'block', flexShrink: 0, userSelect: 'none', background: '#0f0f11', border: `2px solid ${accent}`, borderRadius: 20, boxShadow: `0 0 18px ${accent}55` }}>
+    <svg viewBox={full ? (t === 'biquad-filter' ? '0 0 1100 570' : '0 70 1100 500') : '0 0 1100 800'} direction="ltr" style={{ width: '100%', height: full ? 'auto' : '100%', display: 'block', flexShrink: 0, userSelect: 'none', background: '#0f0f11', border: `2px solid ${accent}`, borderRadius: 20, boxShadow: `0 0 18px ${accent}55` }}>
       <defs>
         <linearGradient id="pp" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={accent} stopOpacity="0.7" /><stop offset="1" stopColor={accent} stopOpacity="0" />
