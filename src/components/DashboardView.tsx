@@ -16,8 +16,22 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
-import { PROJECT_TEMPLATES } from '../core/presets';
+import { EFFECT_CATALOG, PROJECT_TEMPLATES } from '../core/presets';
 import { Language, ProjectState, WorkspaceView } from '../core/types';
+
+// One glow colour per home card.
+const CARD_GLOW: Record<string, string> = {
+  'create-project': '#a855f7',
+  'recent-projects': '#3b82f6',
+  'ai-assistant': '#14b8a6',
+  'ai-beatmaker': '#f97316',
+  'ai-vocals': '#f43f5e',
+  'ai-mixing': '#eab308',
+  'ai-mastering': '#22c55e',
+  'instruments': '#ec4899',
+  'effects': '#6366f1',
+  'sound-library': '#0ea5e9',
+};
 
 export type DashboardTargetTab =
   | WorkspaceView
@@ -149,8 +163,8 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
       id: 'effects',
       title: isAr ? 'المؤثرات الصوتية' : 'Effects',
       desc: isAr
-        ? '26 معالج صوتي حقيقي بواجهات مستقلة وقنوات إرسال Reverb/Delay'
-        : '26 real-time DSP processors with dedicated plugin windows & A/B compare',
+        ? `${EFFECT_CATALOG.length} معالج صوتي حقيقي بواجهات مستقلة وقنوات إرسال Reverb/Delay`
+        : `${EFFECT_CATALOG.length} real-time DSP processors with dedicated plugin windows & A/B compare`,
       icon: Sparkles,
       accent: 'text-[var(--studio-blue-text)]',
       iconBg: 'bg-[var(--studio-secondary-tint)] border-[var(--studio-secondary-border)]',
@@ -285,23 +299,33 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3">
           {studioCards.map((card) => {
             const Icon = card.icon;
+            const glow = CARD_GLOW[card.id] ?? '#f97316';
             return (
               <button
                 key={card.id}
                 type="button"
                 data-testid={`dashboard-card-${card.id}`}
                 onClick={card.onClick}
-                className="group rounded-xl studio-glass-card hover:bg-[var(--studio-elevated)] hover:border-[var(--studio-accent-border)] p-3.5 text-start flex flex-col justify-between gap-2.5 transition-all min-h-[108px]"
+                className="group rounded-2xl border p-3.5 text-start flex flex-col justify-between gap-2.5 transition-transform active:scale-[0.97] hover:brightness-110 min-h-[108px]"
+                style={{
+                  borderColor: `${glow}66`,
+                  background: `linear-gradient(160deg, ${glow}30 0%, ${glow}0d 55%, transparent 100%), var(--studio-surface)`,
+                  boxShadow: `0 0 14px ${glow}40, inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 18px ${glow}14`,
+                }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div
-                    className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${card.iconBg}`}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white"
+                    style={{
+                      background: `linear-gradient(145deg, ${glow}, ${glow}99)`,
+                      boxShadow: `0 0 14px ${glow}80, inset 0 1px 0 rgba(255,255,255,0.35)`,
+                    }}
                   >
-                    <Icon className={`w-4.5 h-4.5 ${card.accent}`} />
+                    <Icon className="w-5 h-5" />
                   </div>
                 </div>
                 <div className="space-y-1 min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-[var(--studio-text-strong)] group-hover:text-[var(--studio-violet-light)] truncate">
+                  <div className="text-xs sm:text-sm font-bold text-[var(--studio-text-strong)] group-hover:text-[var(--studio-violet-light)] leading-snug line-clamp-2">
                     {card.title}
                   </div>
                   <p className="text-[11px] text-[var(--studio-text-muted)] leading-snug line-clamp-2">

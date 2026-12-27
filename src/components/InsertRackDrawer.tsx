@@ -167,13 +167,16 @@ const InsertRackChainRow: React.FC<InsertRackChainRowProps> = React.memo(
         </button>
 
         {/* Live Parameter-Driven Mini Graphic */}
-        <EffectMiniGraphic
-          type={fx.type}
-          category={category}
-          params={fx.params}
-          enabled={fx.enabled}
-          variant="row"
-        />
+        {/* short screens: the name gets this room instead */}
+        <div className="shrink-0 [@media(max-height:520px)]:hidden">
+          <EffectMiniGraphic
+            type={fx.type}
+            category={category}
+            params={fx.params}
+            enabled={fx.enabled}
+            variant="row"
+          />
+        </div>
 
         {/* Clickable Plugin Name -> Opens EffectPluginWindow */}
         <button
@@ -756,7 +759,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
-              lang === 'ar' ? 'ابحث في 26 مؤثراً صوتياً...' : 'Search 26 studio plugins...'
+              lang === 'ar' ? `ابحث في ${EFFECT_CATALOG.length} مؤثراً صوتياً...` : `Search ${EFFECT_CATALOG.length} studio plugins...`
             }
             className="w-full h-9 ps-8 pe-3 rounded-lg bg-[var(--studio-bg)] border border-[var(--studio-border)] text-xs text-[var(--studio-text-strong)] placeholder:text-[var(--studio-text-muted)] focus:outline-none focus:border-[var(--studio-teal)]"
           />
@@ -834,7 +837,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
   );
 
   const renderChannelHeader = (showAddAndBypass = true) => (
-    <div className="px-3.5 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between gap-2 flex-wrap shrink-0 bg-[var(--studio-surface)]/80">
+    <div className="px-3.5 py-2.5 [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1 border-b border-[var(--studio-border)] flex items-center justify-between gap-2 flex-wrap shrink-0 bg-[var(--studio-surface)]/80">
       <div className="min-w-0 flex items-center gap-2.5 flex-1">
         <div
           className="w-2.5 h-8 rounded-full shrink-0"
@@ -860,10 +863,6 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
             >
               {enabledCount}/{effects.length} {lang === 'ar' ? 'مفعل' : 'active'}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-normal break-words">
-              {lang === 'ar' ? 'اسحب أو استخدم الأسهم للترتيب' : 'Drag or arrows to reorder'}
-            </span>
           </div>
         </div>
       </div>
@@ -883,7 +882,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
             }`}
           >
             <Power className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{lang === 'ar' ? 'تجاوز الكل' : 'Bypass all'}</span>
+            <span className="hidden sm:inline [@media(max-height:520px)]:!hidden">{lang === 'ar' ? 'تجاوز الكل' : 'Bypass all'}</span>
           </button>
 
           <button
@@ -894,7 +893,7 @@ export const InsertRackDrawer: React.FC<InsertRackDrawerProps> = ({
             className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg studio-btn-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span className="hidden md:inline">{lang === 'ar' ? 'إضافة مؤثر' : 'Add effect'}</span>
+            <span className="hidden md:inline [@media(max-height:520px)]:!hidden">{lang === 'ar' ? 'إضافة مؤثر' : 'Add effect'}</span>
           </button>
 
           <button
