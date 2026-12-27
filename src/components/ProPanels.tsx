@@ -12,6 +12,10 @@ import { UtilPanel } from './UtilPanels';
 import { isUtil } from '../core/utilDsp';
 import { PitchPanel } from './PitchPanels';
 import { isPitch } from '../core/pitchDsp';
+import { AuraPanel } from './AuraPanels';
+import { isAura } from '../core/auraDsp';
+import { RhythmPanel } from './RhythmPanels';
+import { isRhythm } from '../core/rhythmDsp';
 import { isFx } from '../core/fxDsp';
 import { drag, Graph, Knob, Meter, T, useLive } from './FilterPanels';
 
@@ -28,6 +32,8 @@ export function ProPanel({ effect, onParams: commit, onChange, full }: {
   const [band, setBand] = useState(2);
   const [p, onParams] = useLive(effect.params, commit);
   const t = effect.type as string, spec = filterSpec(t, p);
+  if (isRhythm(t)) return <RhythmPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
+  if (isAura(t)) return <AuraPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   if (isPitch(t)) return <PitchPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   if (isUtil(t)) return <UtilPanel effect={effect} onParams={commit} onChange={onChange} full={full} />;
   if (isSpace(t)) return <SpacePanel effect={effect} onParams={commit} onChange={onChange} full={full} />;

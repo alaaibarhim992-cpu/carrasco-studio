@@ -140,7 +140,13 @@ const UTIL_FX = ['dc-offset', 'simple-amp', 'splitter', 'utility'];
 
 const PITCH_FX = ['detune', 'harmonizer', 'repsycho', 'shepard', 'sub-bass', 'pitch-tracker'];
 
+const AURA_FX = ['aura-dc', 'aura-amp', 'aura-splitter', 'aura-utility'];
+
+const RHYTHM_FX = ['beat-repeat', 'trance-gate', 'volume-shaper'];
+
 const FX_FOLDERS = [
+  { id: 'rhythm', label: 'Rhythm', labelAr: 'Rhythm' },
+  { id: 'aura', label: 'Utility Aura', labelAr: 'Utility Aura' },
   { id: 'pitchlab', label: 'Pitch Lab', labelAr: 'Pitch Lab' },
   { id: 'utility', label: 'Utility', labelAr: 'Utility' },
   { id: 'spacepro', label: 'Space Pro', labelAr: 'Space Pro' },
@@ -155,7 +161,7 @@ const FX_FOLDERS = [
   { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه' },
 ];
 
-const folderOf = (spec: EffectCatalogEntry) => (PITCH_FX.includes(spec.type) ? 'pitchlab' : UTIL_FX.includes(spec.type) ? 'utility' : SPACE_FX.includes(spec.type) ? 'spacepro' : MOD_FX.includes(spec.type) ? 'modpro' : LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
+const folderOf = (spec: EffectCatalogEntry) => (RHYTHM_FX.includes(spec.type) ? 'rhythm' : AURA_FX.includes(spec.type) ? 'aura' : PITCH_FX.includes(spec.type) ? 'pitchlab' : UTIL_FX.includes(spec.type) ? 'utility' : SPACE_FX.includes(spec.type) ? 'spacepro' : MOD_FX.includes(spec.type) ? 'modpro' : LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
 
 export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
   project: rawProject,
