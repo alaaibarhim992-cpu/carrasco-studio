@@ -4,6 +4,8 @@ import { MOD_CATALOG } from './modDsp';
 import { SPACE_CATALOG } from './spaceDsp';
 import { UTIL_CATALOG } from './utilDsp';
 import { PITCH_CATALOG } from './pitchDsp';
+import { AURA_CATALOG } from './auraDsp';
+import { RHYTHM_CATALOG } from './rhythmDsp';
 import {
   Clip,
   DrumLane,
@@ -91,6 +93,8 @@ export const EFFECT_CATALOG: EffectCatalogEntry[] = [
   ...SPACE_CATALOG,
   ...UTIL_CATALOG,
   ...PITCH_CATALOG,
+  ...AURA_CATALOG,
+  ...RHYTHM_CATALOG,
   {
     type: 'eq-5',
     name: 'Parametric EQ 5',

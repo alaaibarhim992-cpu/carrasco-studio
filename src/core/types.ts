@@ -149,6 +149,13 @@ export type DrumSampleType =
   | 'custom';
 
 export type EffectType =
+  | 'beat-repeat'
+  | 'trance-gate'
+  | 'volume-shaper'
+  | 'aura-dc'
+  | 'aura-amp'
+  | 'aura-splitter'
+  | 'aura-utility'
   | 'detune'
   | 'harmonizer'
   | 'repsycho'

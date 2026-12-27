@@ -62,6 +62,7 @@ import {
   trimLatencyCompensationFrames,
 } from './schedulerLogic';
 import { buildProFilter } from './proFilters';
+import { beatClock } from './rhythmDsp';
 import {
   ScheduledAudioHandle,
   scheduleDrumHit,
@@ -397,6 +398,13 @@ export function buildEffectChain(
       case 'shepard':
       case 'sub-bass':
       case 'pitch-tracker':
+      case 'aura-dc':
+      case 'aura-amp':
+      case 'aura-splitter':
+      case 'aura-utility':
+      case 'beat-repeat':
+      case 'trance-gate':
+      case 'volume-shaper':
       case 'eq-5':
       case 'eq-8':
       case 'biquad-filter':
@@ -404,6 +412,9 @@ export function buildEffectChain(
       case 'formant-filter':
       case 'lp-hp':
       case 'resonant-filter': {
+        // tempo-synced effects read the song position from the engine
+        beatClock.bpm = () => audioEngine['projectGetter']?.().bpm ?? 120;
+        beatClock.beat = () => (audioEngine['isPlaying'] ? audioEngine.getPlayheadBeat() : null);
         const pro = buildProFilter(ctx, current, fx, (amount) => makeSaturationTransferCurve(0, amount));
         current = pro.out;
         cleanups.push(pro.stop);

@@ -5,10 +5,12 @@ import { buildMod, isMod, MOD_TYPES } from './modDsp';
 import { buildSpace, isSpace, SPACE_TYPES } from './spaceDsp';
 import { buildUtil, isUtil, UTIL_TYPES } from './utilDsp';
 import { buildPitch, isPitch, PITCH_TYPES } from './pitchDsp';
+import { AURA_TYPES, buildAura, isAura } from './auraDsp';
+import { buildRhythm, isRhythm, RHYTHM_TYPES } from './rhythmDsp';
 
 export type Band = { type: BiquadFilterType; f: number; q: number; g: number };
 type P = Record<string, number>;
-export const PRO_TYPES = ['eq-5', 'eq-8', 'biquad-filter', 'multi-filter', 'formant-filter', 'lp-hp', 'resonant-filter', ...Object.keys(FX), ...LOFI_TYPES, ...MOD_TYPES, ...SPACE_TYPES, ...UTIL_TYPES, ...PITCH_TYPES];
+export const PRO_TYPES = ['eq-5', 'eq-8', 'biquad-filter', 'multi-filter', 'formant-filter', 'lp-hp', 'resonant-filter', ...Object.keys(FX), ...LOFI_TYPES, ...MOD_TYPES, ...SPACE_TYPES, ...UTIL_TYPES, ...PITCH_TYPES, ...AURA_TYPES, ...RHYTHM_TYPES];
 export const EQ8 = [31, 62, 125, 250, 500, 1000, 2000, 4000];
 export const EQ5 = [50, 130, 800, 3200, 12000];
 const VOWELS = [[730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010], [570, 840, 2410], [300, 870, 2240]];
@@ -84,6 +86,8 @@ export function buildProFilter(
   ctx: BaseAudioContext, input: AudioNode, fx: EffectInstance,
   makeCurve: (amount: number) => Float32Array<ArrayBuffer>
 ) {
+  if (isRhythm(fx.type)) return buildRhythm(ctx, input, fx);
+  if (isAura(fx.type)) return buildAura(ctx, input, fx);
   if (isPitch(fx.type)) return buildPitch(ctx, input, fx);
   if (isUtil(fx.type)) return buildUtil(ctx, input, fx);
   if (isSpace(fx.type)) return buildSpace(ctx, input, fx);
