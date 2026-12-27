@@ -4,7 +4,21 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  AudioWaveform,
   Download,
+  Drum,
+  Flame,
+  Funnel,
+  Gauge,
+  Gem,
+  Mic,
+  Orbit,
+  Radio,
+  RefreshCw,
+  SlidersHorizontal,
+  Timer,
+  Waves,
+  Wrench,
   ExternalLink,
   GripVertical,
   Plus,
@@ -145,20 +159,20 @@ const AURA_FX = ['aura-dc', 'aura-amp', 'aura-splitter', 'aura-utility'];
 const RHYTHM_FX = ['beat-repeat', 'trance-gate', 'volume-shaper'];
 
 const FX_FOLDERS = [
-  { id: 'rhythm', label: 'Rhythm', labelAr: 'Rhythm' },
-  { id: 'aura', label: 'Utility Aura', labelAr: 'Utility Aura' },
-  { id: 'pitchlab', label: 'Pitch Lab', labelAr: 'Pitch Lab' },
-  { id: 'utility', label: 'Utility', labelAr: 'Utility' },
-  { id: 'spacepro', label: 'Space Pro', labelAr: 'Space Pro' },
-  { id: 'modpro', label: 'Modulation Pro', labelAr: 'Modulation Pro' },
-  { id: 'lofi', label: 'Lo-Fi', labelAr: 'Lo-Fi' },
-  { id: 'filters', label: 'Filters', labelAr: 'الفلاتر' },
-  { id: 'eq', label: 'EQ', labelAr: 'معادل الترددات' },
-  { id: 'dynamics', label: 'Dynamics', labelAr: 'الديناميكس' },
-  { id: 'time', label: 'Time/Space', labelAr: 'الزمن والمساحة' },
-  { id: 'modulation', label: 'Modulation', labelAr: 'التعديل' },
-  { id: 'vocal', label: 'Vocal', labelAr: 'الفوكال' },
-  { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه' },
+  { id: 'rhythm', label: 'Rhythm', labelAr: 'الإيقاع', icon: Drum, color: '#f97316' },
+  { id: 'aura', label: 'Utility Aura', labelAr: 'أدوات أورا', icon: Gem, color: '#22d3ee' },
+  { id: 'pitchlab', label: 'Pitch Lab', labelAr: 'معمل الطبقة', icon: AudioWaveform, color: '#a855f7' },
+  { id: 'utility', label: 'Utility', labelAr: 'أدوات مساعدة', icon: Wrench, color: '#94a3b8' },
+  { id: 'spacepro', label: 'Space Pro', labelAr: 'المساحة برو', icon: Orbit, color: '#6366f1' },
+  { id: 'modpro', label: 'Modulation Pro', labelAr: 'التعديل برو', icon: Waves, color: '#14b8a6' },
+  { id: 'lofi', label: 'Lo-Fi', labelAr: 'لو-فاي', icon: Radio, color: '#d97706' },
+  { id: 'filters', label: 'Filters', labelAr: 'الفلاتر', icon: Funnel, color: '#3b82f6' },
+  { id: 'eq', label: 'EQ', labelAr: 'معادل الترددات', icon: SlidersHorizontal, color: '#22c55e' },
+  { id: 'dynamics', label: 'Dynamics', labelAr: 'الديناميكس', icon: Gauge, color: '#eab308' },
+  { id: 'time', label: 'Time/Space', labelAr: 'الزمن والمساحة', icon: Timer, color: '#0ea5e9' },
+  { id: 'modulation', label: 'Modulation', labelAr: 'التعديل', icon: RefreshCw, color: '#ec4899' },
+  { id: 'vocal', label: 'Vocal', labelAr: 'الفوكال', icon: Mic, color: '#f43f5e' },
+  { id: 'distortion', label: 'Distortion', labelAr: 'التشبع والتشويه', icon: Flame, color: '#ef4444' },
 ];
 
 const folderOf = (spec: EffectCatalogEntry) => (RHYTHM_FX.includes(spec.type) ? 'rhythm' : AURA_FX.includes(spec.type) ? 'aura' : PITCH_FX.includes(spec.type) ? 'pitchlab' : UTIL_FX.includes(spec.type) ? 'utility' : SPACE_FX.includes(spec.type) ? 'spacepro' : MOD_FX.includes(spec.type) ? 'modpro' : LOFI_FX.includes(spec.type) ? 'lofi' : FILTER_FX.includes(spec.type) ? 'filters' : spec.category);
@@ -538,23 +552,44 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
 
       {!folder && !searching && (
         <div data-testid="effects-folders" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
-          {FX_FOLDERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              data-testid={`effects-folder-${f.id}`}
-              onClick={() => setFolder(f.id)}
-              className="min-h-[104px] p-3 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] flex flex-col items-center justify-center gap-1"
-            >
-              <span className="text-3xl" aria-hidden="true">📁</span>
-              <span className="text-sm font-bold text-[var(--studio-text-strong)]">
-                {lang === 'ar' ? f.labelAr : f.label}
-              </span>
-              <span className="text-xs text-[var(--studio-text-muted)]">
-                {EFFECT_CATALOG.filter((spec) => folderOf(spec) === f.id).length}
-              </span>
-            </button>
-          ))}
+          {FX_FOLDERS.map((f) => {
+            const Icon = f.icon;
+            const count = EFFECT_CATALOG.filter((spec) => folderOf(spec) === f.id).length;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                data-testid={`effects-folder-${f.id}`}
+                onClick={() => setFolder(f.id)}
+                className="min-h-[112px] p-3 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-transform active:scale-95"
+                style={{
+                  borderColor: `${f.color}66`,
+                  background: `linear-gradient(160deg, ${f.color}33 0%, ${f.color}0d 55%, transparent 100%), var(--studio-surface)`,
+                  boxShadow: `0 0 12px ${f.color}33, inset 0 1px 0 rgba(255,255,255,0.10)`,
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-11 h-11 rounded-xl flex items-center justify-center text-white"
+                  style={{
+                    background: `linear-gradient(145deg, ${f.color}, ${f.color}99)`,
+                    boxShadow: `0 0 14px ${f.color}80, inset 0 1px 0 rgba(255,255,255,0.35)`,
+                  }}
+                >
+                  <Icon className="w-6 h-6" />
+                </span>
+                <span className="text-sm font-bold leading-tight text-center text-[var(--studio-text-strong)]">
+                  {lang === 'ar' ? f.labelAr : f.label}
+                </span>
+                <span
+                  className="px-2 rounded-full text-[11px] font-semibold text-[var(--studio-text-strong)]"
+                  style={{ backgroundColor: `${f.color}33` }}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
