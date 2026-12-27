@@ -1409,6 +1409,82 @@ export function App() {
     [commitProject]
   );
 
+  const handleNewPatternClip = useCallback(
+    (startBeat: number) => {
+      const proj = projectRef.current;
+      const selected = proj.tracks.find((t) => t.id === proj.selectedTrackId);
+      const stamp = Date.now().toString(36);
+      const clipId = `clip-${stamp}`;
+      const target =
+        selected && (selected.type === 'midi' || selected.type === 'drum')
+          ? selected
+          : proj.tracks.find((t) => t.type === 'drum');
+      const drumTrack: Track = {
+        id: `trk-drum-${stamp}`,
+        name: 'Drums',
+        type: 'drum',
+        color: '#FB7628',
+        instrument: 'drum-kit',
+        volume: 1.0,
+        pan: 0,
+        mute: false,
+        solo: false,
+        armed: false,
+        inputGain: 1.0,
+        directMonitor: false,
+        sendReverb: 0,
+        sendDelay: 0,
+        busTarget: 'drums',
+        effects: [],
+        takes: [],
+        compRegions: [],
+      };
+      const track = target ?? drumTrack;
+
+      // Start at the playhead; if that spot is taken, append after the track's last clip.
+      const onTrack = proj.clips.filter((c) => c.trackId === track.id);
+      const taken = onTrack.some(
+        (c) => startBeat < c.startBeat + c.durationBeats && startBeat + 4 > c.startBeat
+      );
+      const at = taken ? Math.max(...onTrack.map((c) => c.startBeat + c.durationBeats)) : startBeat;
+      const base = { id: clipId, trackId: track.id, startBeat: at, durationBeats: 4, color: track.color };
+
+      let newPattern: Pattern | null = null;
+      let clip: Clip;
+      if (track.type === 'midi') {
+        const n = proj.clips.filter((c) => c.type === 'midi').length + 1;
+        clip = { ...base, name: `Pattern ${n}`, type: 'midi', notes: [] };
+      } else {
+        const cur = proj.patterns.find((p) => p.id === proj.activePatternId) ?? proj.patterns[0];
+        newPattern = {
+          id: `pat-${stamp}`,
+          name: `Pattern ${proj.patterns.length + 1}`,
+          stepsCount: 16,
+          kitId: cur?.kitId ?? DRUM_KITS[0].id,
+          kitVoiceVersion: cur?.kitVoiceVersion ?? DRUM_KITS[0].kitVoiceVersion ?? 2,
+          lanes: (cur?.lanes ?? DRUM_KITS[0].lanes).map((l) => ({
+            ...l,
+            voice: cloneLaneVoiceSpec(l.voice),
+            steps: l.steps.map((s) => ({ ...s, active: false })),
+          })),
+        };
+        clip = { ...base, name: newPattern.name, type: 'pattern', patternId: newPattern.id };
+      }
+
+      commitProject((prev) => ({
+        ...prev,
+        tracks: target ? prev.tracks : [...prev.tracks, drumTrack],
+        patterns: newPattern ? [...prev.patterns, newPattern] : prev.patterns,
+        activePatternId: newPattern?.id ?? prev.activePatternId,
+        clips: [...prev.clips, clip],
+        selectedTrackId: track.id,
+        selectedClipId: clip.id,
+      }));
+      setActiveTab(clip.type === 'midi' ? 'pianoroll' : 'sequencer');
+    },
+    [commitProject]
+  );
+
   const handleLoadDrumKit = useCallback(
     (kitId: string) => {
       const kit = DRUM_KITS.find((k) => k.id === kitId);
@@ -2702,9 +2778,10 @@ export function App() {
                     >
                       <Icon className="w-4 h-4 shrink-0" />
                       <span
+                        style={{ whiteSpace: 'nowrap', wordBreak: 'normal', overflowWrap: 'normal' }}
                         className={
                           viewport.isCompactLandscape
-                            ? 'text-[9.5px] leading-tight md:text-xs truncate max-w-full'
+                            ? 'text-[9.5px] leading-tight md:text-[11px] truncate max-w-full'
                             : 'truncate'
                         }
                       >
@@ -2943,6 +3020,7 @@ export function App() {
                   commitProject((prev) => ({ ...prev, quantize }), false)
                 }
                 onOpenClipEditor={handleOpenClipEditor}
+                onNewPattern={handleNewPatternClip}
                 onImportAudioFile={handleImportAudioFile}
                 onRelinkAudioClip={handleRelinkAudioClip}
                 onDetectClipTempo={handleDetectClipTempo}
