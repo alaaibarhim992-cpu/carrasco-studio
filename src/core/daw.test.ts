@@ -512,8 +512,8 @@ test('createBlankProject initializes 100% empty session with unity 0.0 dB volume
   });
 });
 
-test('All 27 effects belong to one of the 6 studio categories', () => {
-  assert.equal(EFFECT_CATALOG.length, 27);
+test('All 79 effects belong to one of the 6 studio categories', () => {
+  assert.equal(EFFECT_CATALOG.length, 79);
   assert.equal(EFFECT_CATEGORIES.length, 6);
   const validIds = new Set(EFFECT_CATEGORIES.map((c) => c.id));
   for (const fx of EFFECT_CATALOG) {
