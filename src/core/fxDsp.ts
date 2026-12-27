@@ -139,7 +139,8 @@ export function buildFx(ctx: BaseAudioContext, input: AudioNode, effect: EffectI
         post.gain.value = p.vol / 80;
       } else if (t === 'overdrive') {
         tone.frequency.value = 800 + p.tone * 120; post.gain.value = lin(p.level);
-      } else {
+      } else if (t === 'wave-shaper') {
+        // pro-clipper has no `out` knob: its curve already applies the ceiling
         post.gain.value = lin(p.out);
       }
     };
