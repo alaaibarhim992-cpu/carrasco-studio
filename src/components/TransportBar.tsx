@@ -20,6 +20,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  ListChecks,
 } from 'lucide-react';
 import { audioEngine } from '../core/audioEngine';
 import { useLiveMasterPeak, useLivePlayhead } from '../core/useAudioTelemetry';
@@ -148,6 +149,7 @@ interface TransportBarProps {
   onUndo: () => void;
   onRedo: () => void;
   onOpenProjects: () => void;
+  onSelectAllClips: () => void;
   onOpenExport: () => void;
   onOpenShortcutsHelp?: () => void;
   qwertyOctave?: number;
@@ -181,6 +183,7 @@ export const TransportBar: React.FC<TransportBarProps> = React.memo(({
   onUndo,
   onRedo,
   onOpenProjects,
+  onSelectAllClips,
   onOpenExport,
   onOpenShortcutsHelp,
   qwertyOctave,
@@ -844,7 +847,7 @@ export const TransportBar: React.FC<TransportBarProps> = React.memo(({
         )}
 
         {/* Overflow Popover (< xl): houses Prev, Next, Loop, Metronome on portrait mobile + Undo/Redo/Snap/Projects/Export/Shortcuts when hidden */}
-        <div ref={overflowBoxRef} className="relative xl:hidden shrink-0">
+        <div ref={overflowBoxRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -1001,6 +1004,19 @@ export const TransportBar: React.FC<TransportBarProps> = React.memo(({
                   <span>{t.export}</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                data-testid="overflow-select-all-btn"
+                onClick={() => {
+                  setOverflowOpen(false);
+                  onSelectAllClips();
+                }}
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[var(--studio-elevated)] border border-[var(--studio-border)] text-xs font-medium text-[var(--studio-text)] flex items-center justify-center gap-1.5"
+              >
+                <ListChecks className="w-3.5 h-3.5 text-[var(--studio-teal-text)]" />
+                <span>{lang === 'ar' ? 'تحديد كل الأصوات' : 'Select all clips'}</span>
+              </button>
 
               {onOpenShortcutsHelp && (
                 <button

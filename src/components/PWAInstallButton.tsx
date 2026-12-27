@@ -133,7 +133,16 @@ export const OfflineIndicator: React.FC<{ lang?: Language }> = ({ lang = 'en' })
     };
   }, []);
 
-  if (isOnline) return null;
+  // A passing notice: shown on launch (or when the connection drops), then hidden.
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    setDismissed(false);
+    if (isOnline) return;
+    const timer = window.setTimeout(() => setDismissed(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [isOnline]);
+
+  if (isOnline || dismissed) return null;
 
   return (
     <div

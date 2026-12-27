@@ -356,6 +356,10 @@ interface PlaylistViewProps {
   onChangeQuantize: (q: QuantizeGrid) => void;
   onOpenClipEditor: (clip: Clip) => void;
   onNewPattern: (startBeat: number) => void;
+  selectAllRequested: boolean;
+  onSelectAllHandled: () => void;
+  onDeleteClips: (ids: Set<string>) => void;
+  onDuplicateClips: (ids: Set<string>) => void;
   onUpdatePattern: (pattern: Pattern) => void;
   onImportAudioFile?: (
     file: File,
@@ -396,6 +400,10 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   onChangeQuantize,
   onOpenClipEditor,
   onNewPattern,
+  selectAllRequested,
+  onSelectAllHandled,
+  onDeleteClips,
+  onDuplicateClips,
   onUpdatePattern,
   onImportAudioFile,
   onRelinkAudioClip,
@@ -934,6 +942,18 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
 
   const mergeCount = selectedClipIds.size;
 
+  useEffect(() => {
+    if (!selectAllRequested) return;
+    setMultiSelectMode(true);
+    setSelectedClipIds(new Set(project.clips.map((c) => c.id)));
+    onSelectAllHandled();
+  }, [selectAllRequested, project.clips, onSelectAllHandled]);
+
+  const clearSelection = () => {
+    setSelectedClipIds(new Set());
+    setMultiSelectMode(false);
+  };
+
   return (
     <div
       className={`${
@@ -1099,6 +1119,34 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               <CheckSquare className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Multi ({mergeCount})</span>
             </button>
+
+            {multiSelectMode && mergeCount >= 1 && (
+              <div
+                data-testid="selection-actions"
+                className="fixed inset-x-0 bottom-3 z-[60] mx-auto w-max max-w-[95vw] flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--studio-elevated)] border border-[var(--studio-teal-border)] shadow-2xl"
+              >
+                <span className="px-2 text-xs font-semibold text-[var(--studio-text-strong)] whitespace-nowrap">
+                  {lang === 'ar' ? `محدد: ${mergeCount}` : `${mergeCount} selected`}
+                </span>
+                {[
+                  { label: t.duplicate, run: () => onDuplicateClips(selectedClipIds) },
+                  { label: lang === 'ar' ? 'حذف' : 'Delete', run: () => onDeleteClips(selectedClipIds) },
+                  { label: lang === 'ar' ? 'إلغاء التحديد' : 'Cancel', run: () => {} },
+                ].map((action) => (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={() => {
+                      action.run();
+                      clearSelection();
+                    }}
+                    className="h-9 px-3 rounded-lg bg-[var(--studio-surface)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text)] whitespace-nowrap"
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {mergeCount >= 2 && (
               <button
