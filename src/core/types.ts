@@ -386,6 +386,12 @@ export interface Clip {
   patternId?: string;
   audioAssetId?: string;
   audioStartOffsetSec?: number;
+  /** Per-clip sound settings for audio clips. */
+  gain?: number;
+  pan?: number;
+  speed?: number;
+  fadeInSec?: number;
+  fadeOutSec?: number;
   waveformPeaks?: number[];
   automationTarget?: 'volume' | 'pan';
   automationPoints?: AutomationPoint[];

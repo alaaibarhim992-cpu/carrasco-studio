@@ -339,6 +339,52 @@ function readAnalyserPeakDbSync(an: AnalyserNode): number {
   return pk > 0.0001 ? Math.max(-60, Math.min(6, gainToDb(pk))) : -60;
 }
 
+const finiteOr = (v: number | undefined, d: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi, Number.isFinite(v) ? (v as number) : d));
+
+export const clipSpeed = (clip: Clip) => finiteOr(clip.speed, 1, 0.5, 2);
+
+/** Routes an audio clip source through its own volume, fades and pan. */
+function connectClipSound(
+  ctx: BaseAudioContext,
+  source: AudioBufferSourceNode,
+  dest: AudioNode,
+  clip: Clip,
+  whenSec: number,
+  elapsedSec: number,
+  lengthSec: number
+): void {
+  const speed = clipSpeed(clip);
+  if (speed !== 1) source.playbackRate.value = speed;
+  const volume = finiteOr(clip.gain, 1, 0, 2);
+  const pan = finiteOr(clip.pan, 0, -1, 1);
+  const fadeIn = finiteOr(clip.fadeInSec, 0, 0, lengthSec);
+  const fadeOut = finiteOr(clip.fadeOutSec, 0, 0, lengthSec);
+  let node: AudioNode = source;
+  if (volume !== 1 || fadeIn > 0 || fadeOut > 0) {
+    const g = ctx.createGain();
+    const level = (t: number) =>
+      volume *
+      Math.max(0, Math.min(1, fadeIn > 0 ? t / fadeIn : 1, fadeOut > 0 ? (lengthSec - t) / fadeOut : 1));
+    g.gain.setValueAtTime(level(elapsedSec), whenSec);
+    // With overlapping fades, the peak sits where the two ramps cross.
+    const cross = fadeIn + fadeOut > lengthSec ? (lengthSec * fadeIn) / (fadeIn + fadeOut) : null;
+    const points = cross === null ? [fadeIn, lengthSec - fadeOut, lengthSec] : [cross, lengthSec];
+    for (const t of points) {
+      if (t > elapsedSec) g.gain.linearRampToValueAtTime(level(t), whenSec + (t - elapsedSec));
+    }
+    node.connect(g);
+    node = g;
+  }
+  if (pan !== 0) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    node.connect(p);
+    node = p;
+  }
+  node.connect(dest);
+}
+
 export function buildEffectChain(
   ctx: BaseAudioContext,
   effects: EffectInstance[],
@@ -3941,7 +3987,10 @@ export class CarrascoAudioEngine {
               clipStartBeat: clip.startBeat,
               clipDurationBeats: clip.durationBeats,
               baseOffsetSec: Math.max(0, clip.audioStartOffsetSec ?? 0),
-              bufferDurationSec: buf.duration,
+              // expressed in timeline seconds, so a faster clip runs out sooner
+              bufferDurationSec:
+                Math.max(0, clip.audioStartOffsetSec ?? 0) +
+                Math.max(0, buf.duration - Math.max(0, clip.audioStartOffsetSec ?? 0)) / clipSpeed(clip),
               windowStartBeat,
               windowEndBeat,
               originPlayheadBeat,
@@ -3976,7 +4025,19 @@ export class CarrascoAudioEngine {
               const src = this.ctx.createBufferSource();
               audioDiagnostics.trackAudioSource(src, 'buffer');
               src.buffer = buf;
-              src.connect(dest);
+              const baseOffset = Math.max(0, clip.audioStartOffsetSec ?? 0);
+              const speed = clipSpeed(clip);
+              const elapsed = Math.max(0, decision.offsetSec - baseOffset);
+              const bufferOffset = baseOffset + elapsed * speed;
+              connectClipSound(
+                this.ctx,
+                src,
+                dest,
+                clip,
+                decision.whenSec,
+                elapsed,
+                Math.min(clip.durationBeats * secPerBeat, (buf.duration - baseOffset) / speed)
+              );
               this.registerAudioClipSource({
                 epoch,
                 iteration: iterNum,
@@ -3986,7 +4047,7 @@ export class CarrascoAudioEngine {
                 offsetSec: decision.offsetSec,
                 whenSec: decision.whenSec,
               });
-              src.start(decision.whenSec, decision.offsetSec, decision.durationSec);
+              src.start(decision.whenSec, bufferOffset, decision.durationSec * speed);
             } else if (decision.reason === 'overdue-empty' && decision.lateSec > 0.045) {
               audioDiagnostics.recordDroppedLateEvent();
             }
@@ -5074,13 +5135,21 @@ export class CarrascoAudioEngine {
             if (offsetSec < buf.duration) {
               const durSec = Math.min(
                 Math.min(clip.durationBeats, maxBeat - clip.startBeat) * secPerBeat,
-                buf.duration - offsetSec
+                (buf.duration - offsetSec) / clipSpeed(clip)
               );
               if (durSec > 0.005) {
                 const src = dryOff.createBufferSource();
                 src.buffer = buf;
-                src.connect(dryOff.destination);
-                src.start(clip.startBeat * secPerBeat, offsetSec, durSec);
+                connectClipSound(
+                  dryOff,
+                  src,
+                  dryOff.destination,
+                  clip,
+                  clip.startBeat * secPerBeat,
+                  0,
+                  Math.min(clip.durationBeats * secPerBeat, (buf.duration - offsetSec) / clipSpeed(clip))
+                );
+                src.start(clip.startBeat * secPerBeat, offsetSec, durSec * clipSpeed(clip));
               }
             }
           }
