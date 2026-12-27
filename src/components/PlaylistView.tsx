@@ -1,3 +1,6 @@
+import { DRUM_KITS } from '../core/presets';
+import { cloneLaneVoiceSpec } from '../core/instruments/drumKitVoices';
+import type { DrumLane, DrumSampleType } from '../core/types';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -328,6 +331,12 @@ const ClipSlider: React.FC<{
     </label>
   );
 };
+
+/** Every built-in voice of one drum type, across all kits. */
+const soundChoices = (type: DrumSampleType) =>
+  DRUM_KITS.flatMap((kit) =>
+    kit.lanes.filter((l) => l.sampleType === type).map((l) => ({ name: l.name, kit: kit.name, voice: l.voice }))
+  );
 
 interface PlaylistViewProps {
   project: ProjectState;
@@ -2393,7 +2402,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
 
               {clip.type === 'pattern' &&
                 pattern?.lanes.map((lane) => {
-                  const patch = (change: { pan?: number; volume?: number }) =>
+                  const patch = (change: Partial<DrumLane>) =>
                     onUpdatePattern({
                       ...pattern,
                       lanes: pattern.lanes.map((l) => (l.id === lane.id ? { ...l, ...change } : l)),
@@ -2401,6 +2410,30 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                   return (
                     <div key={lane.id} className="rounded-xl border border-[var(--studio-border)] p-2 space-y-1">
                       <span className="text-xs font-bold text-[var(--studio-text-strong)]">{lane.name}</span>
+                      <select
+                        aria-label={ar ? `صوت ${lane.name}` : `${lane.name} sound`}
+                        value=""
+                        onChange={(e) => {
+                          const next = soundChoices(lane.sampleType)[Number(e.target.value)];
+                          if (next) patch({ voice: cloneLaneVoiceSpec(next.voice), name: next.name, customAudioId: undefined });
+                        }}
+                        className="w-full h-9 rounded-md bg-[var(--studio-well-bg)] border border-[var(--studio-border)] px-2 text-xs text-[var(--studio-text-strong)]"
+                      >
+                        <option value="" disabled>{ar ? 'غيّر الصوت...' : 'Change sound...'}</option>
+                        {soundChoices(lane.sampleType).map((c, i) => (
+                          <option key={`${c.kit}-${c.name}-${i}`} value={i}>
+                            {c.name} · {c.kit}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        aria-pressed={lane.mute}
+                        onClick={() => patch({ mute: !lane.mute })}
+                        className="w-full h-8 rounded-md border border-[var(--studio-border)] bg-[var(--studio-well-bg)] text-[11px] font-semibold text-[var(--studio-text)]"
+                      >
+                        {lane.mute ? (ar ? 'رجّع الصوت ده' : 'Restore this sound') : ar ? 'شيل الصوت ده' : 'Remove this sound'}
+                      </button>
                       {panControl(lane.pan, (v) => patch({ pan: v }))}
                       <ClipSlider label={ar ? 'الصوت' : 'Volume'} value={lane.volume} min={0} max={1.5} step={0.05} format={percent} onCommit={(v) => patch({ volume: v })} />
                     </div>

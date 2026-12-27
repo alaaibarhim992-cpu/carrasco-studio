@@ -1,3 +1,4 @@
+import { parseSongSeconds } from '../core/ai/songArranger';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
@@ -180,6 +181,10 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = React.memo(({
         context,
         lang,
       });
+      const songSeconds = parseSongSeconds(promptText);
+      for (const action of prop.actions) {
+        if (action.kind === 'add-beat-arrangement') action.beat.songSeconds = songSeconds;
+      }
       setProposals((prev) => [prop, ...prev]);
       if (linkToMessageId) {
         setMessages((prev) =>
@@ -278,6 +283,8 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = React.memo(({
         if (p.id !== propId || !p.editableConfig) return p;
         const nextCfg = { ...p.editableConfig, ...patch };
         const beat = generateBeatArrangement(nextCfg);
+        const previous = p.actions.find((a) => a.kind === 'add-beat-arrangement');
+        if (previous?.kind === 'add-beat-arrangement') beat.songSeconds = previous.beat.songSeconds;
         return {
           ...p,
           editableConfig: nextCfg,

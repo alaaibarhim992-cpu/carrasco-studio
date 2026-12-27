@@ -1,3 +1,4 @@
+import { parseSongSeconds } from '../core/ai/songArranger';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -178,6 +179,13 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
   });
   const [generated, setGenerated] = useState<GeneratedBeatResult | null>(null);
   const [replacePattern, setReplacePattern] = useState(true);
+  // 'auto' follows the prompt ("3 دقائق"); 0 keeps a short loop.
+  const [songLength, setSongLength] = useState<'auto' | number>('auto');
+  const withSongLength = (beat: GeneratedBeatResult): GeneratedBeatResult => ({
+    ...beat,
+    songSeconds:
+      songLength === 'auto' ? parseSongSeconds(beat.config.prompt ?? promptText) : songLength || undefined,
+  });
   const [manualFields, setManualFields] = useState<BeatFieldOverrides>({});
   const [bpmAdjustedNote, setBpmAdjustedNote] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -313,7 +321,7 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
       });
       setConfig(next.config);
       setGenerated(next);
-      onInsertBeatToProject(next, replacePattern);
+      onInsertBeatToProject(withSongLength(next), replacePattern);
       setAppliedNotice(
         lang === 'ar'
           ? 'تم توليد البيت وإضافته تلقائيًا إلى Piano Roll و Playlist!'
@@ -948,6 +956,25 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
                       {[1, 2, 4, 8, 12, 16, 32].map((b) => (
                         <option key={b} value={b}>
                           {b} {b === 1 ? 'Bar' : 'Bars'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-[10px] font-mono text-[var(--studio-text-muted)]">
+                    {lang === 'ar' ? 'طول الأغنية' : 'Song length'}
+                    <select
+                      data-testid="ai-beat-song-length"
+                      value={songLength}
+                      onChange={(e) =>
+                        setSongLength(e.target.value === 'auto' ? 'auto' : Number(e.target.value))
+                      }
+                      className="mt-0.5 w-full h-8 rounded bg-[var(--studio-well-bg)] border border-[var(--studio-border)] px-1.5 font-mono text-[11px] text-[var(--studio-text-strong)]"
+                    >
+                      <option value="auto">{lang === 'ar' ? 'من الطلب' : 'From prompt'}</option>
+                      <option value={0}>{lang === 'ar' ? 'لوب بس' : 'Loop only'}</option>
+                      {[1, 2, 3, 4, 5].map((m) => (
+                        <option key={m} value={m * 60}>
+                          {lang === 'ar' ? `${m} دقيقة` : `${m} min`}
                         </option>
                       ))}
                     </select>
@@ -1667,7 +1694,7 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
                     data-testid="ai-beat-insert-btn"
                     disabled={isGenerating}
                     onClick={() => {
-                      onInsertBeatToProject(generated, replacePattern);
+                      onInsertBeatToProject(withSongLength(generated), replacePattern);
                       setAppliedNotice(
                         lang === 'ar'
                           ? 'تم إدراج البيت وجميع مقاطع الـ MIDI في المشروع بنجاح!'
