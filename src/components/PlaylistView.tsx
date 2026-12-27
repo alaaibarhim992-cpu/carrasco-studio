@@ -730,12 +730,8 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
         const desktopFiles = await openDesktopFiles({
           title: 'Import Audio File',
           multiple: false,
-          filters: [
-            {
-              name: 'Audio Files',
-              extensions: ['wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'webm'],
-            },
-          ],
+          filterName: 'Audio Files',
+          extensions: ['wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'webm'],
         });
         if (desktopFiles && desktopFiles.length > 0) {
           const liveBeat = isPlaying ? audioEngine.getPlayheadBeat() : currentBeat;
