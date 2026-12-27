@@ -10,7 +10,7 @@ import {
   Mic,
   MoreHorizontal,
   Music2,
-  Piano,
+  createLucideIcon,
   RotateCw,
   Settings,
   Sliders,
@@ -135,6 +135,15 @@ import {
   useDesktopShortcuts,
 } from './desktop/shortcuts';
 import { useViewportOrientation } from './hooks/useViewportOrientation';
+
+// Grand piano with keys, matching the app design.
+const Piano = createLucideIcon('PianoRoll', [
+  ['path', { d: 'M3 19V6a2 2 0 0 1 2-2h7a3 3 0 0 1 3 3v1a2 2 0 0 0 2 2h1a3 3 0 0 1 3 3v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z', key: 'body' }],
+  ['path', { d: 'M3 14h18', key: 'keybed' }],
+  ['path', { d: 'M7.5 14v4', key: 'k1' }],
+  ['path', { d: 'M12 14v4', key: 'k2' }],
+  ['path', { d: 'M16.5 14v4', key: 'k3' }],
+]);
 
 type ActiveTab = 'dashboard' | DashboardTargetTab;
 
@@ -3021,6 +3030,12 @@ export function App() {
                 }
                 onOpenClipEditor={handleOpenClipEditor}
                 onNewPattern={handleNewPatternClip}
+                onUpdatePattern={(pattern) =>
+                  commitProject((prev) => ({
+                    ...prev,
+                    patterns: prev.patterns.map((p) => (p.id === pattern.id ? pattern : p)),
+                  }))
+                }
                 onImportAudioFile={handleImportAudioFile}
                 onRelinkAudioClip={handleRelinkAudioClip}
                 onDetectClipTempo={handleDetectClipTempo}

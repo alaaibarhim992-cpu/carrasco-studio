@@ -1218,3 +1218,12 @@ input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
 :root:root [data-testid="dashboard-view"] > section:first-of-type span:not(button span) {
   text-shadow: var(--neon-hero-text-shadow);
 }
+
+/* narrow landscape rail: keep long labels (Workspace, Instruments) on one line */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root:root nav.studio-hw-card [data-testid^="nav-rail-"] span.truncate {
+    font-size: 8.5px;
+    letter-spacing: -0.02em;
+    text-overflow: ellipsis;
+  }
+}
