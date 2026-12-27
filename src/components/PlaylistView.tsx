@@ -14,6 +14,7 @@ import {
   Maximize2,
   Mic,
   Minimize2,
+  MoreHorizontal,
   MoreVertical,
   Music,
   Plus,
@@ -313,6 +314,7 @@ interface PlaylistViewProps {
   onToggleSnap: () => void;
   onChangeQuantize: (q: QuantizeGrid) => void;
   onOpenClipEditor: (clip: Clip) => void;
+  onNewPattern: (startBeat: number) => void;
   onImportAudioFile?: (
     file: File,
     opts?: { targetTrackId?: string; startBeat?: number; createNewTrack?: boolean }
@@ -351,6 +353,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   onToggleSnap,
   onChangeQuantize,
   onOpenClipEditor,
+  onNewPattern,
   onImportAudioFile,
   onRelinkAudioClip,
   onDetectClipTempo,
@@ -386,6 +389,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   const [scrollViewportWidth, setScrollViewportWidth] = useState(640);
   const [isDraggingAudio, setIsDraggingAudio] = useState(false);
   const [importError, setImportError] = useState('');
+  const [clipActions, setClipActions] = useState<{ clipId: string; top: number; left: number } | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -479,9 +483,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   }, []);
 
   const trackHeaderClass = viewport.isCompactLandscape
-    ? 'w-[140px]'
+    ? 'w-[176px]'
     : 'w-[140px] sm:w-[196px]';
-  const trackHeaderWidthPx = viewport.isCompactLandscape || viewport.width < 640 ? 140 : 196;
+  const trackHeaderWidthPx = viewport.isCompactLandscape ? 176 : viewport.width < 640 ? 140 : 196;
 
   const lastAutoScrollKeyRef = useRef<string>('');
   useEffect(() => {
@@ -989,6 +993,18 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               <span>Automation</span>
             </button>
 
+            <button
+              type="button"
+              data-testid="playlist-new-pattern-btn"
+              onClick={() =>
+                onNewPattern(snapBeat(isPlaying ? audioEngine.getPlayheadBeat() : currentBeat))
+              }
+              className="flex items-center gap-1 h-7 px-2.5 rounded-md bg-[var(--studio-violet-tint)] hover:opacity-90 border border-[var(--studio-accent-border)] text-xs font-semibold text-[var(--studio-violet-light)] whitespace-nowrap"
+            >
+              <Drum className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'باترن' : 'Pattern'}</span>
+            </button>
+
             {onImportAudioFile && (
               <button
                 type="button"
@@ -1378,7 +1394,26 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
             <div
               className={`${trackHeaderClass} shrink-0 px-2.5 py-1.5 text-xs font-semibold text-[var(--studio-text-muted)] border-r border-[var(--studio-border)] sticky left-0 bg-[var(--studio-surface)] z-40`}
             >
-              Tracks ({project.tracks.length})
+              <div className="flex items-center justify-between gap-1">
+                <span className="whitespace-nowrap">Tracks ({project.tracks.length})</span>
+                <label className="relative w-6 h-6 rounded-md studio-btn-primary flex items-center justify-center shrink-0 cursor-pointer">
+                  <Plus className="w-3.5 h-3.5" />
+                  <select
+                    data-testid="playlist-add-track-select"
+                    aria-label={lang === 'ar' ? 'إضافة تراك' : 'Add track'}
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) onAddTrack(e.target.value as TrackType);
+                    }}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  >
+                    <option value="" disabled>{lang === 'ar' ? 'إضافة تراك' : 'Add track'}</option>
+                    <option value="drum">{lang === 'ar' ? 'درامز' : 'Drums'}</option>
+                    <option value="midi">{lang === 'ar' ? 'سينث' : 'Synth'}</option>
+                    <option value="audio">{lang === 'ar' ? 'صوت' : 'Audio'}</option>
+                  </select>
+                </label>
+              </div>
             </div>
             <div
               className={`relative ${viewport.isCompactLandscape ? 'h-6' : 'h-8'} cursor-pointer select-none`}
@@ -1502,6 +1537,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
               >
                 <div
                   onClick={() => onSelectTrack(track.id)}
+                  style={{ borderLeft: `4px solid ${track.color}` }}
                   className={`${trackHeaderClass} shrink-0 p-2 border-r border-[var(--studio-border)] sticky left-0 z-20 flex flex-col justify-between cursor-pointer ${
                     isSelected ? 'bg-[var(--studio-elevated)]' : 'bg-[var(--studio-surface)]'
                   }`}
@@ -1544,7 +1580,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           className="w-full h-5 px-1 rounded bg-[var(--studio-well-bg)] border border-[var(--studio-accent-ring)] text-xs font-semibold text-[var(--studio-text-strong)] focus:outline-none"
                         />
                       ) : (
-                        <span className="text-xs font-semibold text-[var(--studio-text-strong)] truncate">
+                        <span className="text-xs leading-tight font-semibold text-[var(--studio-text-strong)] line-clamp-2 break-words min-w-0">
                           {track.name}
                         </span>
                       )}
@@ -1703,7 +1739,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           e.stopPropagation();
                           if (clip.type !== 'automation') onOpenClipEditor(clip);
                         }}
-                        className={`absolute top-1 bottom-1 rounded-lg overflow-hidden cursor-pointer border transition-colors ${
+                        className={`absolute top-1 bottom-1 rounded-xl overflow-hidden cursor-pointer border transition-colors ${
                           clipSelected
                             ? 'border-[var(--studio-text-strong)] ring-1 ring-[var(--studio-violet)] z-10'
                             : 'border-white/15 hover:border-white/35'
@@ -1711,7 +1747,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                         style={{
                           left: `${clip.startBeat * pxPerBeat}px`,
                           width: `${Math.max(44, clip.durationBeats * pxPerBeat)}px`,
-                          background: `linear-gradient(180deg, ${clip.color}38 0%, ${clip.color}18 100%)`,
+                          background: `linear-gradient(180deg, ${clip.color}55 0%, ${clip.color}1f 100%)`,
                         }}
                       >
                         {(() => {
@@ -1733,7 +1769,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               onPointerUp={endClipDrag}
                               onPointerCancel={endClipDrag}
                               className="h-4 px-2 flex items-center justify-between gap-1 text-[10px] font-bold text-white truncate touch-none cursor-grab active:cursor-grabbing"
-                              style={{ backgroundColor: `${clip.color}E0` }}
+                              style={{ background: `linear-gradient(180deg, ${clip.color} 0%, ${clip.color}b8 100%)` }}
                             >
                               <span className="flex items-center gap-1 min-w-0">
                                 <span className="truncate">{clip.name}</span>
@@ -1746,7 +1782,27 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                   </span>
                                 )}
                               </span>
-                              <Music className="w-2.5 h-2.5 shrink-0 opacity-90" />
+                              <button
+                                type="button"
+                                data-testid="clip-actions-btn"
+                                aria-label={`Clip options for ${clip.name}`}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onDoubleClick={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const r = e.currentTarget.getBoundingClientRect();
+                                  onSelectTrack(track.id);
+                                  onSelectClip(clip.id);
+                                  setClipActions({
+                                    clipId: clip.id,
+                                    top: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 128)),
+                                    left: Math.max(8, Math.min(r.right - 150, window.innerWidth - 158)),
+                                  });
+                                }}
+                                className="relative w-6 h-4 shrink-0 flex items-center justify-center cursor-pointer after:absolute after:-inset-1.5"
+                              >
+                                <MoreHorizontal className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           );
                         })()}
@@ -1814,35 +1870,62 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               preserveAspectRatio="none"
                               className="w-full h-full"
                             >
-                              {clip.notes.map((n) => (
+                              {clip.notes.map((n, _i, all) => {
+                                const lo = Math.min(...all.map((x) => x.pitch));
+                                const span = Math.max(12, Math.max(...all.map((x) => x.pitch)) - lo);
+                                return (
                                 <rect
                                   key={n.id}
                                   x={n.startBeat * 16}
-                                  y={Math.max(2, Math.min(42, 46 - (n.pitch - 30) * 0.8))}
+                                  y={40 - ((n.pitch - lo) / span) * 36}
                                   width={Math.max(3, n.durationBeats * 16)}
                                   height={4.2}
                                   rx={1.5}
                                   fill={clip.color || 'var(--studio-violet)'}
                                   opacity={0.96}
                                 />
-                              ))}
+                                );
+                              })}
                             </svg>
                           )}
 
-                          {clip.type === 'pattern' && (
-                            <div className="w-full h-full grid grid-cols-8 gap-1 px-1 items-center">
-                              {Array.from({ length: 16 }, (_, idx) => (
-                                <div
-                                  key={idx}
-                                  className="h-3 rounded-[2px]"
-                                  style={{
-                                    backgroundColor:
-                                      idx % 2 === 0 ? clip.color : `${clip.color}40`,
-                                  }}
-                                />
-                              ))}
-                            </div>
-                          )}
+                          {clip.type === 'pattern' && (() => {
+                            const pat = project.patterns.find((p) => p.id === clip.patternId);
+                            const lanes = pat?.lanes.filter((l) =>
+                              l.steps.slice(0, pat.stepsCount).some((c) => c.active)
+                            ) ?? [];
+                            if (!pat || lanes.length === 0) {
+                              return (
+                                <span className="w-full text-center text-[10px] text-[var(--studio-text-muted)] truncate">
+                                  {lang === 'ar' ? 'باترن فاضي' : 'Empty pattern'}
+                                </span>
+                              );
+                            }
+                            const total = Math.max(1, Math.floor(clip.durationBeats * 4));
+                            return (
+                              <svg
+                                data-testid="clip-pattern-preview"
+                                viewBox={`0 0 ${total} ${lanes.length}`}
+                                preserveAspectRatio="none"
+                                className="w-full h-full"
+                              >
+                                {lanes.map((lane, row) =>
+                                  Array.from({ length: total }, (_, step) =>
+                                    lane.steps[step % pat.stepsCount]?.active ? (
+                                      <rect
+                                        key={`${lane.id}-${step}`}
+                                        x={step + 0.1}
+                                        y={row + 0.12}
+                                        width={0.8}
+                                        height={0.76}
+                                        fill={clip.color}
+                                      />
+                                    ) : null
+                                  )
+                                )}
+                              </svg>
+                            );
+                          })()}
 
                           {clip.type === 'automation' && (
                             <svg
@@ -2133,6 +2216,45 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           </div>
         </div>
       )}
+
+      {clipActions && (() => {
+        const clip = project.clips.find((c) => c.id === clipActions.clipId);
+        if (!clip) return null;
+        const items = [
+          ...(clip.type !== 'automation'
+            ? [{ label: lang === 'ar' ? 'تعديل' : 'Edit', run: () => onOpenClipEditor(clip) }]
+            : []),
+          { label: t.duplicate, run: () => onDuplicateClip(clip.id) },
+          { label: lang === 'ar' ? 'حذف' : 'Delete', run: () => onDeleteClip(clip.id) },
+        ];
+        return createPortal(
+          <div className="fixed inset-0 z-[200]" onClick={() => setClipActions(null)}>
+            <div
+              role="menu"
+              data-testid="clip-actions-menu"
+              className="absolute w-[150px] p-1 rounded-lg bg-[var(--studio-elevated)] border border-[var(--studio-border)] shadow-xl flex flex-col"
+              style={{ top: clipActions.top, left: clipActions.left }}
+            >
+              {items.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setClipActions(null);
+                    item.run();
+                  }}
+                  className="h-9 px-3 rounded-md text-start text-xs font-medium text-[var(--studio-text)] hover:bg-[var(--studio-hover)]"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>,
+          document.body
+        );
+      })()}
 
       {trackMenuAnchor &&
         typeof document !== 'undefined' &&
