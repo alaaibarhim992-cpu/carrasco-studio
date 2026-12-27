@@ -742,6 +742,70 @@ export function buildEffectGraphic(
       circles.push({ cx: fmt(PAD_X + 0.88 * INNER_W), cy: fmt(clamp(midY - air * 1.3, PAD_Y + 2, H - PAD_Y - 2)), r: 2, filled: true, opacity: baseOpacity });
       break;
     }
+
+    default: {
+      // Effects without a hand-drawn graphic get an illustrative one for their family.
+      // Knob values move it; the type name keeps every effect's shape distinct.
+      const spec = EFFECT_CATALOG.find((e) => e.type === type);
+      if (!spec) break;
+      const knob = (i: number) => {
+        const q = spec.params[i];
+        if (!q || q.max === q.min) return 0.5;
+        return clamp(((p[q.key] ?? q.defaultValue) - q.min) / (q.max - q.min), 0, 1);
+      };
+      let hash = 0;
+      for (const ch of type) hash = (hash * 31 + ch.charCodeAt(0)) % 9973;
+      const seed = hash / 9973;
+      const midY = H / 2;
+      const amp = INNER_H * 0.42;
+      const curve = (fn: (t: number) => number, steps = 48): Array<[number, number]> =>
+        Array.from({ length: steps + 1 }, (_, i) => {
+          const t = i / steps;
+          return [PAD_X + t * INNER_W, midY - clamp(fn(t), -1, 1) * amp] as [number, number];
+        });
+      const draw = (pts: Array<[number, number]>, secondary = false) =>
+        paths.push({ d: buildPolylinePath(pts), strokeWidth: secondary ? 1.4 : 2.1, secondary, opacity: baseOpacity });
+      lines.push({ x1: PAD_X, y1: midY, x2: W - PAD_X, y2: midY, dashed: true, opacity: 0.35 });
+
+      const lofi = /crush|decimator|degrade|dither|vinyl/.test(type);
+      if (spec.category === 'eq') {
+        const centre = 0.2 + 0.6 * knob(0);
+        const width = 0.08 + 0.14 * seed;
+        draw(curve((t) => (knob(1) - 0.35) * 1.4 * Math.exp(-Math.pow((t - centre) / width, 2)) + (seed - 0.5) * (t - 0.5) - (knob(2) * 0.6) * Math.pow(t, 4)));
+      } else if (spec.category === 'dynamics') {
+        const knee = 0.25 + 0.5 * knob(0);
+        const slope = 0.1 + 0.6 * seed * (1 - knob(1) * 0.7);
+        draw(curve((t) => -0.9 + 1.8 * (t < knee ? t : knee + (t - knee) * slope)));
+      } else if (lofi) {
+        const levels = 2 + Math.round(seed * 6 + knob(0) * 4);
+        draw(curve((t) => (Math.round(Math.sin(t * Math.PI * (3 + seed * 3)) * levels) / levels) * (0.5 + 0.4 * knob(1)), 72));
+        for (let i = 0; i < 5; i++) {
+          circles.push({ cx: fmt(PAD_X + ((seed * 7 + i * 0.213) % 1) * INNER_W), cy: fmt(midY - (((i * 0.37 + seed) % 1) - 0.5) * amp * 1.6), r: 1.2, filled: true, opacity: baseOpacity });
+        }
+      } else if (spec.category === 'distortion') {
+        const drive = 1.5 + knob(0) * 6 + seed * 3;
+        draw(curve((t) => Math.tanh((t * 2 - 1 + (knob(1) - 0.5) * 0.3) * drive) * (0.7 + 0.25 * seed)));
+      } else if (spec.category === 'time') {
+        const count = 6 + (hash % 7);
+        const slot = INNER_W / count;
+        for (let i = 0; i < count; i++) {
+          const decay = Math.pow(0.55 + 0.4 * knob(1), i);
+          const gate = 0.55 + 0.45 * Math.abs(Math.sin((i + 1) * (1 + seed * 4 + knob(0))));
+          const h = Math.max(2, decay * gate * INNER_H * 0.8);
+          bars.push({ x: fmt(PAD_X + i * slot + slot * 0.2), y: fmt(midY - h / 2), width: fmt(slot * 0.6), height: fmt(h), rx: 1, secondary: i % 2 === 1, opacity: baseOpacity });
+        }
+      } else if (spec.category === 'modulation') {
+        const cycles = 1.5 + knob(0) * 3 + seed * 2;
+        const depth = 0.3 + 0.6 * knob(1);
+        draw(curve((t) => Math.sin(t * Math.PI * 2 * cycles) * depth));
+        draw(curve((t) => Math.sin(t * Math.PI * 2 * cycles + Math.PI * (0.4 + seed)) * depth * 0.6), true);
+      } else {
+        const ratio = 1.2 + seed * 1.6 + knob(0) * 0.5;
+        draw(curve((t) => Math.sin(t * Math.PI * 5) * (0.3 + 0.3 * knob(1))), true);
+        draw(curve((t) => Math.sin(t * Math.PI * 5 * ratio) * (0.45 + 0.35 * knob(2))));
+      }
+      break;
+    }
   }
 
   return {

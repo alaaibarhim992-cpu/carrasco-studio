@@ -8,8 +8,8 @@ import {
 } from './effectGraphics';
 import { EFFECT_CATALOG, EFFECT_CATEGORIES } from './presets';
 
-test('all 27 catalog effects produce non-empty graphic specs with unique default geometry', () => {
-  assert.equal(EFFECT_CATALOG.length, 27);
+test('all catalog effects produce non-empty graphic specs with unique default geometry', () => {
+  assert.equal(EFFECT_CATALOG.length, 79);
   const signatures = new Set<string>();
 
   for (const spec of EFFECT_CATALOG) {
@@ -29,7 +29,7 @@ test('all 27 catalog effects produce non-empty graphic specs with unique default
     signatures.add(sig);
   }
 
-  assert.equal(signatures.size, 27);
+  assert.equal(signatures.size, EFFECT_CATALOG.length);
 });
 
 test('category themes use CSS custom properties exclusively (no hard-coded hex colors)', () => {

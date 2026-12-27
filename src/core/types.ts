@@ -1,3 +1,4 @@
+import type { ScaleId } from './musicTheory';
 export type Language = 'en' | 'ar';
 
 export type WorkspaceView =
@@ -526,4 +527,319 @@ export interface UserPresetRecord {
   kind: 'effects' | 'master' | 'vocal';
   effects: EffectInstance[];
   createdAt: number;
+}
+
+// ---------------------------------------------------------------------------
+// AI studio types (type definitions only; nothing here runs)
+// ---------------------------------------------------------------------------
+
+export type AIMode = 'auto' | 'online' | 'offline';
+export type AILanguagePreference = 'app' | 'en' | 'ar';
+export type AIToolId = 'beat' | 'assistant' | 'audio' | 'ping';
+export type AIProviderId = 'local-engine' | 'gemini-free';
+export type AIErrorCode =
+  | 'blocked' | 'cancelled' | 'forbidden' | 'invalid' | 'invalid_key'
+  | 'offline' | 'quota' | 'rate_limit' | 'timeout' | 'unavailable' | 'unknown';
+
+export type ValidationResult<T = any> =
+  | { ok: true; data: T; errors?: string[] }
+  | { ok: false; errors: string[]; data?: undefined };
+
+export interface AIRequestLogEntry {
+  id: string;
+  ts: number;
+  tool: AIToolId;
+  mode: AIMode;
+  status: 'ok' | 'error' | 'fallback' | 'cancelled';
+  latencyMs: number;
+  validationErrors: string | null;
+  errorCode: AIErrorCode | null;
+}
+
+export interface AISettingsState {
+  mode: AIMode;
+  language: AILanguagePreference;
+  creativity: number;
+  dailyDate: string;
+  dailyCounts: Record<AIToolId, number>;
+  lastQuotaError: string | null;
+  lastQuotaErrorAt: number | null;
+}
+
+export interface AIProviderInfo {
+  id: AIProviderId;
+  name: string;
+  nameAr: string;
+  modelLabel: string;
+  costBadge: string;
+  costBadgeAr: string;
+  description: string;
+  descriptionAr: string;
+  offlineCapable: boolean;
+}
+
+export type BeatGenre =
+  | 'old-school-boombap' | 'boombap' | '90s-hip-hop' | 'east-coast' | 'west-coast'
+  | 'trap' | 'drill' | 'egyptian-trap' | 'mahraganat' | 'shaabi' | 'lofi' | 'house'
+  | 'rnb' | 'pop' | 'reggaeton' | 'afrobeat' | 'khaleeji';
+export type BeatMood = 'dark' | 'sad' | 'energetic' | 'chill' | 'epic';
+export type BeatRhythmStyle = 'straight' | 'bounce' | 'syncopated' | 'maqsoum' | 'halftime';
+export type BeatLayerKind = 'drums' | 'bass' | 'melody' | 'chords' | 'counterMelody' | 'arpeggio';
+
+export interface BeatGenConfig {
+  genre: BeatGenre;
+  bpm: number;
+  keyRoot: number;
+  scaleId: ScaleId;
+  mood: BeatMood;
+  energy: number;
+  swing: number;
+  complexity: number;
+  rhythmStyle: BeatRhythmStyle;
+  bars: number;
+  layers: Record<BeatLayerKind, boolean>;
+  lockedParts?: Partial<Record<BeatLayerKind, boolean>>;
+  seed?: number;
+  prompt?: string;
+}
+
+export type BeatFieldOverrideKey = keyof BeatGenConfig;
+export type BeatFieldOverrides = Partial<Record<BeatFieldOverrideKey, boolean>>;
+
+export interface GeneratedBeatResult {
+  config: BeatGenConfig;
+  pattern: Pattern;
+  tracks: {
+    bassNotes: MidiNote[];
+    melodyNotes: MidiNote[];
+    chordNotes: MidiNote[];
+    counterMelodyNotes: MidiNote[];
+    arpeggioNotes: MidiNote[];
+  };
+  instruments: any;
+  seed: number;
+  source: string;
+  sourceLabel: string;
+  promptMatchStatus?: any;
+  interpretedSpec?: string;
+  requestId?: string;
+  fallbackReason?: string;
+  unmatchedNotice?: string;
+  conflictNote?: string;
+  modelId?: string;
+  modelDisagreementNote?: string;
+}
+
+export type AIProposalAction =
+  | { kind: 'set-bpm'; bpm: number }
+  | { kind: 'add-beat-arrangement'; beat: GeneratedBeatResult; replaceExistingPattern: boolean }
+  | {
+      kind: 'add-midi-layer';
+      trackName: string;
+      instrument: any;
+      busTarget: BusId;
+      notes: MidiNote[];
+      color: string;
+    }
+  | {
+      kind: 'update-track-effects';
+      trackId: string;
+      trackName: string;
+      effects: EffectInstance[];
+      volume?: number;
+      pan?: number;
+    }
+  | { kind: 'update-master-effects'; effects: EffectInstance[]; masterVolume?: number }
+  | { kind: 'update-mixer'; changes: any[] };
+
+export interface AIProposal {
+  id: string;
+  status: 'pending' | 'applied' | 'rejected';
+  provider: AIProviderId;
+  source: string;
+  modelLabel: string;
+  title: string;
+  titleAr: string;
+  summary: string;
+  summaryAr: string;
+  tips: string[];
+  tipsAr: string[];
+  actions: AIProposalAction[];
+  editableConfig?: BeatGenConfig;
+}
+
+export interface AIChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  timestamp: number;
+  streaming?: boolean;
+  cancelled?: boolean;
+  modelId?: string;
+  source?: string;
+  sourceLabel?: string;
+  proposal?: AIProposal;
+}
+
+export interface AITask {
+  id: string;
+  title: string;
+  titleAr: string;
+  category: 'beat' | 'assistant' | 'audio' | 'mix' | 'master' | 'vocal';
+  provider: AIProviderId;
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
+  progress: number;
+  createdAt: number;
+  error?: string;
+}
+
+export interface AIProjectContextSnapshot {
+  bpm: number;
+  timeSignature: [number, number];
+  trackCount: number;
+  totalMidiNotes: number;
+  hasAudioTakes: boolean;
+  estimatedRoot: number;
+  estimatedScaleId: ScaleId;
+  trackNames: string[];
+  tracks: Array<{
+    id: string;
+    name: string;
+    type: TrackType;
+    instrument: string;
+    busTarget: BusId | 'master';
+    volume: number;
+    pan: number;
+    mute: boolean;
+    solo: boolean;
+    effectTypes: EffectType[];
+  }>;
+  masterVolume: number;
+  masterEffectTypes: EffectType[];
+  patternNames: string[];
+  detectedChords: any;
+  genre?: string;
+}
+
+export interface AIChordSegment {
+  symbol: string;
+  root: number;
+  startSec: number;
+  endSec: number;
+}
+
+export interface AIAudioAnalysisResult {
+  bpm: number | null;
+  tempo: TempoDetectionResult;
+  keyRoot: number;
+  keyScaleId: ScaleId;
+  keyLabel: string;
+  keyConfidence: number;
+  dynamicRangeDb: number;
+  peakDb: number;
+  lufs: number;
+  shortTermLufs?: number | null;
+  truePeakDb?: number | null;
+  dcOffset?: number | null;
+  clippedSamples?: number | null;
+  chords: AIChordSegment[];
+  transcribedNotes: MidiNote[];
+}
+
+export interface AIAudioExplainResult {
+  summary: string;
+  actions: any[];
+  warnings: string[];
+  source: string;
+  sourceLabel: string;
+  fallbackReason?: string;
+  modelId?: string;
+}
+
+export interface AIMixMetrics {
+  lufs: number;
+  shortTermLufs?: number | null;
+  momentaryLufs?: number | null;
+  peakDb: number;
+  truePeakDb?: number | null;
+  dcOffset?: number | null;
+  clippedSamples?: number | null;
+  rmsDb: number;
+  crestFactorDb: number;
+  subDb: number;
+  lowBassDb: number;
+  midDb: number;
+  highDb: number;
+  stereoWidthPct: number;
+  stereoCorrelation: number;
+}
+
+export interface AIMixIssue {
+  id: string;
+  severity: 'critical' | 'warn' | 'good';
+  issue: string;
+  issueAr: string;
+  cause: string;
+  causeAr: string;
+  solution: string;
+  solutionAr: string;
+  trackId?: string;
+}
+
+export interface AIMixTrackAdjustment {
+  trackId: string;
+  volume?: number;
+  pan?: number;
+  eqPatch?: any;
+  addCompressor?: boolean;
+}
+
+export interface AIMixReport {
+  masterMetrics: AIMixMetrics;
+  vocalLevelDb: number | null;
+  beatLevelDb: number | null;
+  issues: AIMixIssue[];
+  adjustments: AIMixTrackAdjustment[];
+  masterEffects: EffectInstance[];
+}
+
+export interface AIMasterReport {
+  summary: string;
+  summaryAr: string;
+  currentMetrics: AIMixMetrics;
+  targetLufs: number;
+  targetCeilingDb: number;
+  recommendedExport: { sampleRate: 44100 | 48000 | 96000; bitDepth: 16 | 24 };
+  masterEffects: EffectInstance[];
+  masterVolume?: number;
+}
+
+export interface AIVocalPitchStats {
+  averageHz: number;
+  minHz: number;
+  maxHz: number;
+  stabilityPct: number;
+  inScalePct: number;
+  detected: boolean;
+}
+
+export interface AIVocalOptions {
+  autoTuneEnabled: boolean;
+  autoTuneAmount: number;
+  scaleRoot: number;
+  scaleId: ScaleId;
+  noiseRemovalEnabled: boolean;
+  noiseThresholdDb: number;
+  vocalCleanEnabled: boolean;
+  deEsserEnabled: boolean;
+  deEssAmount: number;
+  enhanceEnabled: boolean;
+  enhanceAmount: number;
+  doublerEnabled: boolean;
+  doublerWidth: number;
+  harmonyEnabled: boolean;
+  harmonyInterval: 'third' | 'fifth' | 'third-and-fifth';
+  adlibsEnabled: boolean;
+  timingCorrectionEnabled: boolean;
+  timingStrength: number;
 }
