@@ -1418,6 +1418,8 @@ export function App() {
     [commitProject]
   );
 
+  const [selectAllRequested, setSelectAllRequested] = useState(false);
+
   const handleNewPatternClip = useCallback(
     (startBeat: number) => {
       const proj = projectRef.current;
@@ -2719,6 +2721,10 @@ export function App() {
         onUndo={handleUndo}
         onRedo={handleRedo}
         onOpenProjects={() => setModalMode('projects')}
+        onSelectAllClips={() => {
+          setActiveTab('playlist');
+          setSelectAllRequested(true);
+        }}
         onOpenExport={() => setModalMode('export')}
         onOpenShortcutsHelp={
           desktopKeyboardEnabled ? () => setShortcutsHelpOpen((v) => !v) : undefined
@@ -3030,6 +3036,37 @@ export function App() {
                 }
                 onOpenClipEditor={handleOpenClipEditor}
                 onNewPattern={handleNewPatternClip}
+                selectAllRequested={selectAllRequested}
+                onSelectAllHandled={() => setSelectAllRequested(false)}
+                onDeleteClips={(ids) =>
+                  commitProject((prev) => ({
+                    ...prev,
+                    clips: prev.clips.filter((c) => !ids.has(c.id)),
+                    selectedClipId: null,
+                  }))
+                }
+                onDuplicateClips={(ids) =>
+                  commitProject((prev) => {
+                    const chosen = prev.clips.filter((c) => ids.has(c.id));
+                    if (chosen.length === 0) return prev;
+                    // Paste the whole selection after itself, keeping the arrangement.
+                    const shift =
+                      Math.max(...chosen.map((c) => c.startBeat + c.durationBeats)) -
+                      Math.min(...chosen.map((c) => c.startBeat));
+                    const stamp = Date.now().toString(36);
+                    return {
+                      ...prev,
+                      clips: [
+                        ...prev.clips,
+                        ...chosen.map((c, i) => ({
+                          ...structuredClone(c),
+                          id: `clip-${stamp}-${i}`,
+                          startBeat: c.startBeat + shift,
+                        })),
+                      ],
+                    };
+                  })
+                }
                 onUpdatePattern={(pattern) =>
                   commitProject((prev) => ({
                     ...prev,

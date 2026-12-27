@@ -1227,3 +1227,9 @@ input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
     text-overflow: ellipsis;
   }
 }
+
+/* knobs keep the normal mouse pointer while still dragging up and down */
+.cursor-ns-resize,
+[data-drag] {
+  cursor: default !important;
+}
