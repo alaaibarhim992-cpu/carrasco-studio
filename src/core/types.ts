@@ -628,6 +628,8 @@ export interface GeneratedBeatResult {
   conflictNote?: string;
   modelId?: string;
   modelDisagreementNote?: string;
+  /** Requested full-song length; the loop is arranged to fill it. */
+  songSeconds?: number;
 }
 
 export type AIProposalAction =
