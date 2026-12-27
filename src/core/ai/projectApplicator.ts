@@ -1,3 +1,4 @@
+import { arrangeSong } from './songArranger';
 import { normalizeProjectState } from '../dsp';
 import { createEffectInstance } from '../presets';
 import { BusId, Clip, InstrumentId, MidiNote, ProjectState, Track } from '../types';
@@ -417,7 +418,7 @@ export function applyGeneratedBeatToProject(
     }
   }
 
-  return normalizeProjectState({
+  const applied = normalizeProjectState({
     ...prev,
     bpm: beat.config.bpm,
     swing: typeof beat.config.swing === 'number' ? beat.config.swing : prev.swing,
@@ -431,6 +432,9 @@ export function applyGeneratedBeatToProject(
     patterns: nextPatterns,
     updatedAt: Date.now(),
   });
+  return beat.songSeconds
+    ? arrangeSong(applied, aiBeatGenId, beat.config.bars, beat.songSeconds)
+    : applied;
 }
 
 export function applyAiMixReportToProject(
