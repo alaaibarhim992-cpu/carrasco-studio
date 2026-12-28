@@ -742,7 +742,7 @@ export async function requestStructuredAi<T>(opts: {
           }
 
           const canFallback =
-            mode === 'auto' && (code === 'offline' || code === 'quota' || code === 'unavailable' || code === 'timeout');
+            mode === 'auto' && (code === 'offline' || code === 'quota' || code === 'unavailable' || code === 'timeout' || code === 'invalid_key');
           const latencyMs = Date.now() - start;
           recordAiRequestLog({
             tool: opts.tool,
@@ -944,7 +944,7 @@ export async function streamAiAssistantChat(opts: {
         };
         safeStorageSet(AI_SETTINGS_STORAGE_KEY, JSON.stringify(settingsState));
       }
-      const canFallback = mode === 'auto' && (code === 'offline' || code === 'quota' || code === 'unavailable' || code === 'timeout');
+      const canFallback = mode === 'auto' && (code === 'offline' || code === 'quota' || code === 'unavailable' || code === 'timeout' || code === 'invalid_key');
       recordAiRequestLog({
         tool: 'assistant',
         mode: 'online',
@@ -1023,7 +1023,7 @@ export async function streamAiAssistantChat(opts: {
             });
             return {
               ok: false,
-              shouldFallback: mode === 'auto' && (code === 'quota' || code === 'unavailable'),
+              shouldFallback: mode === 'auto' && (code === 'quota' || code === 'unavailable' || code === 'invalid_key'),
               code,
               error: formatAiErrorMessage(code, evt.error, uiLang),
             };

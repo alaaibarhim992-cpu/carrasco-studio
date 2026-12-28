@@ -1,11 +1,26 @@
 import type { Clip, ProjectState } from '../types';
 
+const NUMBER_WORDS: Record<string, number> = {
+  'ثلاث': 3, 'ثلاثة': 3, 'ثلاثه': 3, 'تلات': 3, 'تلاتة': 3, 'تلاته': 3,
+  'اربع': 4, 'أربع': 4, 'اربعة': 4, 'أربعة': 4, 'اربعه': 4,
+  'خمس': 5, 'خمسة': 5, 'خمسه': 5,
+  'ست': 6, 'ستة': 6, 'سبع': 7, 'تمن': 8, 'ثمان': 8, 'تسع': 9, 'عشر': 10, 'عشرة': 10,
+  'ثلاثين': 30, 'تلاتين': 30, 'خمسة واربعين': 45,
+  two: 2, three: 3, four: 4, five: 5,
+};
+const NUMBER_BEFORE_UNIT = new RegExp(
+  `(${Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join('|')})\\s*(دقيق|دقاي|دقائ|ثاني|ثواني|min|sec)`,
+  'g'
+);
+
 /** Reads a requested song length from a prompt ("3 دقائق", "دقيقتين", "2 min"). */
 export function parseSongSeconds(prompt: string): number | undefined {
   const text = prompt
     .toLowerCase()
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .replace(/٫/g, '.');
+    .replace(/٫/g, '.')
+    // "ثلاث دقائق" / "three minutes" → "3 دقائق"
+    .replace(NUMBER_BEFORE_UNIT, (_m, word: string, unit: string) => `${NUMBER_WORDS[word]} ${unit}`);
   const clamp = (s: number) => Math.max(15, Math.min(600, Math.round(s)));
   const half = /(و\s*نص|ونصف|و\s*نصف|and a half)/.test(text) ? 30 : 0;
   const minutes = text.match(/(\d+(?:\.\d+)?)\s*(دقيق|دقاي|دقائ|min)/);
