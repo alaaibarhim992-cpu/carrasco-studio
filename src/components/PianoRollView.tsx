@@ -20,6 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { PianoAssistant } from './PianoAssistant';
 import { AIPianoRollTheoryBar } from './AIPianoRollTheoryBar';
 import { audioEngine } from '../core/audioEngine';
 import { useLivePlayhead } from '../core/useAudioTelemetry';
@@ -185,6 +186,8 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
   const [scaleId, setScaleId] = useState<ScaleId>('natural-minor');
   const [highlightScale, setHighlightScale] = useState(true);
   const [chordType, setChordType] = useState<ChordType>('single');
+  const [assistOpen, setAssistOpen] = useState(false);
+  const [assistRepeat, setAssistRepeat] = useState(1);
   const [noteLengthBeats, setNoteLengthBeats] = useState(0.5);
   const [pxPerBeat, setPxPerBeat] = useState<number>(() =>
     viewport.isCompactLandscape ? 90 : 108
@@ -376,11 +379,29 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
         onUpdateClipDuration(activeClip.id, nextBars);
       }
     }
-    const newNotes = buildChordNotes(clampedPitch, chordType, startBeat, durBeats, 104, 'pr');
+    const parts = assistOpen ? assistRepeat : 1;
+    const partDur = durBeats / parts;
+    const newNotes = Array.from({ length: parts }, (_, i) =>
+      buildChordNotes(clampedPitch, chordType, startBeat + i * partDur, partDur, 104, `pr${i}`)
+    ).flat();
     onUpdateClipNotes(activeClip.id, [...notes, ...newNotes]);
     setSelectedNoteIds(new Set(newNotes.map((n) => n.id)));
     newNotes.forEach((n) => audioEngine.previewNote(activeTrack, n.pitch, n.velocity, 0.25));
     return newNotes;
+  };
+
+  // Four bars, one chord each: I-V-vi-IV in major scales, i-VI-III-VII in minor ones
+  const writeProgression = () => {
+    if (!activeClip) return;
+    const minor = isMidiInScale(60 + scaleRoot + 3, scaleRoot, scaleId) && scaleId !== 'chromatic';
+    const chords: [number, ChordType][] = minor
+      ? [[0, 'min'], [8, 'maj'], [3, 'maj'], [10, 'maj']]
+      : [[0, 'maj'], [7, 'maj'], [9, 'min'], [5, 'maj']];
+    if (totalBeats < 16) onUpdateClipDuration(activeClip.id, 16);
+    const added = chords.flatMap(([degree, type], i) =>
+      buildChordNotes(60 + scaleRoot + degree, type, i * 4, 4, 96, `prog${i}`)
+    );
+    onUpdateClipNotes(activeClip.id, [...notes, ...added]);
   };
 
   const splitTargetNote = (note: MidiNote, rawClickBeat: number) => {
@@ -862,6 +883,19 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             ))}
           </select>
 
+          <button
+            type="button"
+            onClick={() => setAssistOpen((v) => !v)}
+            aria-pressed={assistOpen}
+            className={`h-7 px-2 rounded-[8px] border text-[11px] shrink-0 touch-hit-44 ${
+              assistOpen
+                ? 'studio-btn-primary border-[var(--studio-accent)]'
+                : 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text)]'
+            }`}
+          >
+            {lang === 'ar' ? 'المساعد' : 'Assistant'}
+          </button>
+
           <select
             aria-label="Chord mode"
             value={chordType}
@@ -869,8 +903,8 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             className="hidden md:block h-7 rounded-[8px] bg-[var(--studio-bg)] border border-[var(--studio-border)] px-1.5 text-[11px] text-[var(--studio-teal-text)] max-w-[82px] focus:outline-none"
           >
             <option value="single">Note</option>
-            <option value="major">Major</option>
-            <option value="minor">Minor</option>
+            <option value="maj">Major</option>
+            <option value="min">Minor</option>
             <option value="maj7">Maj7</option>
             <option value="min7">Min7</option>
             <option value="dom7">Dom7</option>
@@ -991,6 +1025,23 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
       </div>
 
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
+        {assistOpen && (
+          <PianoAssistant
+            lang={lang}
+            chordType={chordType}
+            onChordType={setChordType}
+            repeat={assistRepeat}
+            onRepeat={setAssistRepeat}
+            root={scaleRoot}
+            onRoot={setScaleRoot}
+            scale={scaleId}
+            onScale={setScaleId}
+            onPreview={(pitch) => activeTrack && audioEngine.previewNote(activeTrack, pitch, 100, 0.25)}
+            onProgression={writeProgression}
+            onClearAll={() => activeClip && onUpdateClipNotes(activeClip.id, [])}
+            onClose={() => setAssistOpen(false)}
+          />
+        )}
         {showTrackRack && rackTracks.length > 0 && (
           <aside
             data-testid="pianoroll-track-rack"
