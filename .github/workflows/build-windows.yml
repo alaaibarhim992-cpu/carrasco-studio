@@ -172,6 +172,8 @@ jobs:
           bunx @tauri-apps/cli icon icon-1024.png
 
       - name: Build Windows installer
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           bun run build
           bunx @tauri-apps/cli build --bundles nsis
