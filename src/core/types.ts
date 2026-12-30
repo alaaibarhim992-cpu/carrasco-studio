@@ -289,6 +289,8 @@ export interface StepCell {
   probability: number;
   flam: boolean;
   rollCount: number;
+  /** Extra semitone intervals played together with the step. */
+  chord?: number[];
 }
 
 export type DrumVoiceMethod =

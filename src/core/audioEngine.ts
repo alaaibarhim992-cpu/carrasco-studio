@@ -3824,6 +3824,20 @@ export class CarrascoAudioEngine {
                   onScheduled,
                   laneVoice
                 );
+                for (const iv of cell.chord ?? []) {
+                  triggerDrumHit(
+                    this.ctx,
+                    audDest,
+                    lane.sampleType,
+                    cell.velocity * lane.volume * ramp,
+                    lane.pitch + cell.pitchOffset + iv,
+                    lane.pan + cell.panOffset,
+                    when + r * subStepDur,
+                    buf,
+                    onScheduled,
+                    laneVoice
+                  );
+                }
               }
             }
           }
@@ -3976,6 +3990,20 @@ export class CarrascoAudioEngine {
                   onScheduled,
                   laneVoice
                 );
+                for (const iv of cell.chord ?? []) {
+                  triggerDrumHit(
+                    this.ctx,
+                    dest,
+                    lane.sampleType,
+                    cell.velocity * lane.volume * ramp,
+                    lane.pitch + cell.pitchOffset + iv,
+                    lane.pan + cell.panOffset,
+                    when + r * subStepDur,
+                    buf,
+                    onScheduled,
+                    laneVoice
+                  );
+                }
               }
             }
           }
@@ -5125,6 +5153,20 @@ export class CarrascoAudioEngine {
                   undefined,
                   laneVoice
                 );
+                for (const iv of cell.chord ?? []) {
+                  triggerDrumHit(
+                    dryOff,
+                    dryOff.destination,
+                    lane.sampleType,
+                    cell.velocity * lane.volume * ramp,
+                    lane.pitch + cell.pitchOffset + iv,
+                    lane.pan + cell.panOffset,
+                    when + r * subStepDur,
+                    customBuf,
+                    undefined,
+                    laneVoice
+                  );
+                }
               }
             }
           }
