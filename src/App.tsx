@@ -9,6 +9,7 @@ import {
   Layers,
   Mic,
   MoreHorizontal,
+  Music,
   Music2,
   createLucideIcon,
   RotateCw,
@@ -22,6 +23,7 @@ import {
 import { AIAssistantView } from './components/AIAssistantView';
 import { AIAudioToolsView } from './components/AIAudioToolsView';
 import { AIBeatMakerPanel } from './components/AIBeatMakerPanel';
+import { SongStudio } from './components/SongStudio';
 import { DashboardTargetTab, DashboardView } from './components/DashboardView';
 import { EffectPluginWindow } from './components/EffectPluginWindow';
 import { ScreenErrorBoundary } from './components/ErrorBoundary';
@@ -145,7 +147,12 @@ const Piano = createLucideIcon('PianoRoll', [
   ['path', { d: 'M16.5 14v4', key: 'k3' }],
 ]);
 
-type ActiveTab = 'dashboard' | DashboardTargetTab;
+type ActiveTab = 'dashboard' | 'ai-song' | DashboardTargetTab;
+
+function resolveTab(value: string): ActiveTab {
+  if (value.replace(/^#\/?/, '').trim().toLowerCase() === 'ai-song') return 'ai-song';
+  return resolveWorkspaceTabRoute(value) as ActiveTab;
+}
 
 const LANG_STORAGE_KEY = 'carrasco-studio-lang';
 const ALLOW_PORTRAIT_KEY = 'carrasco-allow-portrait';
@@ -156,16 +163,16 @@ function readInitialActiveTab(): ActiveTab {
     const params = new URLSearchParams(window.location.search);
     const paramTab = params.get('tab');
     if (paramTab) {
-      return resolveWorkspaceTabRoute(paramTab) as ActiveTab;
+      return resolveTab(paramTab);
     }
     if (window.location.hash) {
-      return resolveWorkspaceTabRoute(window.location.hash) as ActiveTab;
+      return resolveTab(window.location.hash);
     }
     const stored =
       window.localStorage.getItem(LAST_TAB_STORAGE_KEY) ??
       window.localStorage.getItem('carrasco-last-tab');
     if (stored) {
-      const resolved = resolveWorkspaceTabRoute(stored) as ActiveTab;
+      const resolved = resolveTab(stored);
       if (stored.trim().toLowerCase() === 'samples') {
         window.localStorage.setItem(LAST_TAB_STORAGE_KEY, resolved);
       }
@@ -2547,7 +2554,7 @@ export function App() {
   const navigateTo = useCallback(
     (tab: ActiveTab, opts?: { openAiMixer?: boolean }) => {
       setMixerOpenAiOnMount(Boolean(opts?.openAiMixer));
-      const resolved = resolveWorkspaceTabRoute(tab) as ActiveTab;
+      const resolved = resolveTab(tab);
 
       if (resolved === 'instruments') {
         visitedInstrumentsSincePianoRollRef.current = true;
@@ -2566,13 +2573,13 @@ export function App() {
       setActiveTab('library');
       return;
     }
-    audioEngine.setActiveScreen(activeTab);
+    audioEngine.setActiveScreen(activeTab === 'ai-song' ? 'ai-beatmaker' : activeTab);
   }, [activeTab]);
 
   useEffect(() => {
     const onHashChange = () => {
       if (window.location.hash) {
-        setActiveTab(resolveWorkspaceTabRoute(window.location.hash) as ActiveTab);
+        setActiveTab(resolveTab(window.location.hash));
       }
     };
     window.addEventListener('hashchange', onHashChange);
@@ -2597,7 +2604,7 @@ export function App() {
   ];
 
   const aiNavItems: Array<{
-    id: DashboardTargetTab;
+    id: DashboardTargetTab | 'ai-song';
     label: string;
     labelAr: string;
     badge: string;
@@ -2605,6 +2612,7 @@ export function App() {
   }> = [
     { id: 'ai-assistant', label: 'AI Assistant', labelAr: '\u0627\u0644\u0645\u0633\u0627\u0639\u062f \u0627\u0644\u0630\u0643\u064a', badge: 'AI', icon: Bot },
     { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0627\u0644\u0628\u064a\u062a', badge: 'AI', icon: Wand2 },
+    { id: 'ai-song', label: 'AI Singer', labelAr: 'المغني الذكي', badge: 'AI', icon: Music },
     {
       id: 'ai-audio-tools',
       label: 'AI Audio Tools',
@@ -3615,6 +3623,18 @@ export function App() {
               />
             )}
 
+            {activeTab === 'ai-song' && (
+              <div
+                className="flex-1 h-full min-h-0 overflow-y-auto studio-scroll bg-[var(--studio-bg)] p-2 sm:p-3"
+                data-testid="ai-song-view"
+              >
+                <SongStudio
+                  lang={lang}
+                  onAddToProject={(file) => handleImportAudioFile(file, { createNewTrack: true, startBeat: 0 })}
+                />
+              </div>
+            )}
+
             {activeTab === 'ai-audio-tools' && (
               <AIAudioToolsView
                 audioAssets={audioAssets}
@@ -3818,6 +3838,7 @@ export function App() {
                   { id: 'mastering', label: 'Mastering', labelAr: '\u0627\u0644\u0645\u0627\u0633\u062a\u0631\u064a\u0646\u063a', icon: Activity },
                   { id: 'ai-assistant', label: 'AI Assistant', labelAr: '\u0645\u0633\u0627\u0639\u062f \u0627\u0644\u0630\u0643\u0627\u0621', icon: Bot },
                   { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0628\u064a\u062a\u0627\u062a AI', icon: Wand2 },
+                  { id: 'ai-song', label: 'AI Singer', labelAr: 'المغني الذكي', icon: Music },
                   { id: 'ai-audio-tools', label: 'AI Audio', labelAr: '\u0623\u062f\u0648\u0627\u062a \u0635\u0648\u062a AI', icon: AudioLines },
                   { id: 'settings', label: 'Settings', labelAr: '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', icon: Settings },
                 ] as const
