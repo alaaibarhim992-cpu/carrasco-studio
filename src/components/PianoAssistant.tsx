@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { Music4, Sparkles, Trash2, X } from 'lucide-react';
 import { ChordType, NOTE_NAMES, SCALES, ScaleId, isMidiInScale } from '../core/musicTheory';
 import { Language } from '../core/types';
 
@@ -25,11 +25,7 @@ export const PianoAssistant: React.FC<Props> = (p) => {
   const tr = (a: string, e: string) => (ar ? a : e);
   const tool = p.repeat > 1 ? 'repeat' : p.chordType === 'single' ? 'note' : 'chord';
   const chip = (on: boolean) =>
-    `min-h-[36px] rounded-lg border text-xs font-semibold px-2 ${
-      on
-        ? 'studio-btn-primary border-[var(--studio-accent)]'
-        : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
-    }`;
+    `assist-chip min-h-[36px] text-xs font-semibold px-2 ${on ? 'is-on' : ''}`;
   const pick = (chord: ChordType, repeat: number) => {
     p.onChordType(chord);
     p.onRepeat(repeat);
@@ -39,16 +35,18 @@ export const PianoAssistant: React.FC<Props> = (p) => {
     <aside
       dir={ar ? 'rtl' : 'ltr'}
       data-testid="piano-assistant"
-      className="order-last shrink-0 w-[240px] md:w-[280px] min-h-0 overflow-y-auto studio-scroll border-l border-[var(--studio-border)] bg-[var(--studio-surface)] p-2 space-y-2"
+      className="assist-panel order-last shrink-0 w-[240px] md:w-[280px] min-h-0 overflow-y-auto studio-scroll border-l border-[var(--studio-border)] bg-[var(--studio-surface)] p-2 space-y-2"
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-[var(--studio-text-strong)]">{tr('المساعد', 'Assistant')}</h3>
+        <h3 className="assist-title text-sm font-bold">
+          <Sparkles className="w-4 h-4" />
+          {tr('المساعد', 'Assistant')}</h3>
         <button type="button" onClick={p.onClose} aria-label={tr('إغلاق', 'Close')} className={`${chip(false)} w-9`}>
           <X className="w-4 h-4 mx-auto" />
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1">
+      <div className="assist-seg grid grid-cols-3">
         <button type="button" onClick={() => pick('single', 1)} className={chip(tool === 'note')}>{tr('نوتة', 'Note')}</button>
         <button type="button" onClick={() => pick('maj', 1)} className={chip(tool === 'chord')}>{tr('كورد', 'Chord')}</button>
         <button type="button" onClick={() => pick('single', 2)} className={chip(tool === 'repeat')}>{tr('تكرار', 'Repeat')}</button>
@@ -83,14 +81,15 @@ export const PianoAssistant: React.FC<Props> = (p) => {
             key={n}
             type="button"
             onClick={() => p.onPreview(60 + pc)}
-            className={chip(isMidiInScale(60 + pc, p.root, p.scale))}
+            className={`${chip(false)} assist-key ${n.includes('#') ? 'is-sharp' : ''} ${isMidiInScale(60 + pc, p.root, p.scale) ? 'is-scale' : ''}`}
           >
             {n}
           </button>
         ))}
       </div>
 
-      <button type="button" onClick={p.onProgression} className={`${chip(true)} w-full`}>
+      <button type="button" onClick={p.onProgression} className={`${chip(true)} assist-cta w-full`}>
+        <Music4 className="w-4 h-4" />
         {tr('تسلسل الكوردات', 'Chord progression')}
       </button>
       <button
@@ -99,8 +98,9 @@ export const PianoAssistant: React.FC<Props> = (p) => {
           if (confirmClear) p.onClearAll();
           setConfirmClear(!confirmClear);
         }}
-        className={`${chip(false)} w-full !text-[var(--studio-rec-text)]`}
+        className={`${chip(false)} assist-danger w-full`}
       >
+        <Trash2 className="w-3.5 h-3.5" />
         {confirmClear ? tr('اضغط تاني للتأكيد', 'Tap again to confirm') : tr('مسح الكل', 'Clear all')}
       </button>
     </aside>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { Music4, Sparkles, Trash2, X } from 'lucide-react';
 import { NOTE_NAMES, SCALES, ScaleId, isMidiInScale } from '../core/musicTheory';
 import { Language, StepCell } from '../core/types';
 
@@ -37,11 +37,7 @@ export const StepAssistant: React.FC<Props> = ({ lang, value, onChange, onProgre
   const tr = (a: string, e: string) => (ar ? a : e);
   const set = (patch: Partial<AssistSettings>) => onChange({ ...value, ...patch });
   const chip = (on: boolean) =>
-    `min-h-[40px] rounded-lg border text-xs font-semibold px-2 ${
-      on
-        ? 'studio-btn-primary border-[var(--studio-accent)]'
-        : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
-    }`;
+    `assist-chip min-h-[40px] text-xs font-semibold px-2 ${on ? 'is-on' : ''}`;
   const tools: [AssistTool, string][] = [
     ['note', tr('نوتة', 'Note')],
     ['chord', tr('كورد', 'Chord')],
@@ -53,16 +49,18 @@ export const StepAssistant: React.FC<Props> = ({ lang, value, onChange, onProgre
     <aside
       dir={ar ? 'rtl' : 'ltr'}
       data-testid="step-assistant"
-      className="shrink-0 w-full md:w-[300px] max-h-[55%] md:max-h-none overflow-y-auto studio-scroll border-t md:border-t-0 md:border-s border-[var(--studio-border)] bg-[var(--studio-surface)] p-3 space-y-3"
+      className="assist-panel shrink-0 w-full md:w-[300px] max-h-[55%] md:max-h-none overflow-y-auto studio-scroll border-t md:border-t-0 md:border-s border-[var(--studio-border)] bg-[var(--studio-surface)] p-3 space-y-3"
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-[var(--studio-text-strong)]">{tr('المساعد', 'Assistant')}</h3>
+        <h3 className="assist-title text-sm font-bold">
+          <Sparkles className="w-4 h-4" />
+          {tr('المساعد', 'Assistant')}</h3>
         <button type="button" onClick={onClose} aria-label={tr('إغلاق', 'Close')} className={`${chip(false)} w-10`}>
           <X className="w-4 h-4 mx-auto" />
         </button>
       </div>
 
-      <div className="grid grid-cols-4 gap-1">
+      <div className="assist-seg grid grid-cols-4">
         {tools.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={value.tool === id} onClick={() => set({ tool: id })} className={chip(value.tool === id)}>
             {label}
@@ -107,7 +105,7 @@ export const StepAssistant: React.FC<Props> = ({ lang, value, onChange, onProgre
           const pc = (value.root + degree) % 12;
           const inScale = isMidiInScale(60 + pc, value.root, value.scale);
           return (
-            <button key={degree} type="button" disabled={!inScale} aria-pressed={value.degree === degree} onClick={() => set({ degree })} className={`${chip(value.degree === degree)} disabled:opacity-25`}>
+            <button key={degree} type="button" disabled={!inScale} aria-pressed={value.degree === degree} onClick={() => set({ degree })} className={`${chip(value.degree === degree)} assist-key is-scale ${NOTE_NAMES[pc].includes('#') ? 'is-sharp' : ''}`}>
               {NOTE_NAMES[pc]}
             </button>
           );
@@ -117,7 +115,8 @@ export const StepAssistant: React.FC<Props> = ({ lang, value, onChange, onProgre
         {tr('النغمة المختارة بتتكتب في الخانة اللي تضغط عليها.', 'Taps write the selected note.')}
       </p>
 
-      <button type="button" onClick={onProgression} className={`${chip(true)} w-full`}>
+      <button type="button" onClick={onProgression} className={`${chip(true)} assist-cta w-full`}>
+        <Music4 className="w-4 h-4" />
         {tr('تسلسل كوردات على المسار المحدد', 'Chord progression on selected lane')}
       </button>
       <button
@@ -126,8 +125,9 @@ export const StepAssistant: React.FC<Props> = ({ lang, value, onChange, onProgre
           if (confirmClear) onClearAll();
           setConfirmClear(!confirmClear);
         }}
-        className={`${chip(false)} w-full !text-[var(--studio-rec-text)]`}
+        className={`${chip(false)} assist-danger w-full`}
       >
+        <Trash2 className="w-3.5 h-3.5" />
         {confirmClear ? tr('اضغط تاني للتأكيد', 'Tap again to confirm') : tr('مسح الكل', 'Clear all')}
       </button>
     </aside>
