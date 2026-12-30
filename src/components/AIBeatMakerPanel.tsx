@@ -531,6 +531,7 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
       data-testid="ai-beatmaker-view"
     >
       {/* Top Studio Header Strip */}
+
       <div className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] studio-hw-card px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-lg studio-btn-primary flex items-center justify-center shrink-0">
