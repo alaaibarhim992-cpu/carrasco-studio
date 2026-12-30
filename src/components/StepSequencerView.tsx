@@ -15,6 +15,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { AssistSettings, DEFAULT_ASSIST, StepAssistant, assistPatch } from './StepAssistant';
 import { DRUM_KITS } from '../core/presets';
 import { audioEngine } from '../core/audioEngine';
 import { useLiveQuantizedStep } from '../core/useAudioTelemetry';
@@ -83,6 +84,8 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
   const [selectedLaneId, setSelectedLaneId] = useState<string>(pattern?.lanes[0]?.id ?? '');
   const [selectedStepIdx, setSelectedStepIdx] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [assistOpen, setAssistOpen] = useState(false);
+  const [assist, setAssist] = useState<AssistSettings>(DEFAULT_ASSIST);
   const [toolbarExpanded, setToolbarExpanded] = useState<boolean>(
     () => !viewport.isCompactLandscape
   );
@@ -269,7 +272,13 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
         : {
             ...l,
             steps: l.steps.map((cell, idx) =>
-              idx === stepIdx ? { ...cell, active: willActivate } : cell
+              idx === stepIdx
+                ? {
+                    ...cell,
+                    ...(willActivate ? (assistOpen ? assistPatch(assist) : { chord: undefined }) : {}),
+                    active: willActivate,
+                  }
+                : cell
             ),
           }
     );
@@ -277,15 +286,19 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
     setSelectedLaneId(laneId);
     setSelectedStepIdx(stepIdx);
     if (willActivate && drumTrack) {
-      audioEngine.previewDrum(
-        drumTrack,
-        lane.sampleType,
-        lane.pitch,
-        lane.pan,
-        lane.customAudioId,
-        lane.voice,
-        pattern.kitVoiceVersion ?? 1
-      );
+      const patch = assistOpen ? assistPatch(assist) : undefined;
+      const base = lane.pitch + (patch?.pitchOffset ?? lane.steps[stepIdx]?.pitchOffset ?? 0);
+      for (const iv of [0, ...(patch?.chord ?? [])]) {
+        audioEngine.previewDrum(
+          drumTrack,
+          lane.sampleType,
+          base + iv,
+          lane.pan,
+          lane.customAudioId,
+          lane.voice,
+          pattern.kitVoiceVersion ?? 1
+        );
+      }
     }
   };
 
@@ -330,6 +343,37 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
       ),
     });
   };
+
+  // I - V - vi - IV, one chord per beat, on the selected lane
+  const writeProgression = () => {
+    const laneId = selectedLane?.id;
+    if (!laneId) return;
+    const chords: [number, number[]][] = [[0, [4, 7]], [7, [4, 7]], [9, [3, 7]], [5, [4, 7]]];
+    onUpdatePattern({
+      ...pattern,
+      lanes: pattern.lanes.map((l) =>
+        l.id !== laneId
+          ? l
+          : {
+              ...l,
+              steps: l.steps.map((c, i) => {
+                if (i % 4 !== 0) return { ...c, active: false };
+                const [degree, chord] = chords[(i / 4) % 4];
+                return { ...c, active: true, pitchOffset: degree, chord, rollCount: 1, flam: false };
+              }),
+            }
+      ),
+    });
+  };
+
+  const clearAllSteps = () =>
+    onUpdatePattern({
+      ...pattern,
+      lanes: pattern.lanes.map((l) => ({
+        ...l,
+        steps: l.steps.map((c) => ({ ...c, active: false, chord: undefined })),
+      })),
+    });
 
   const setStepsCount = (nextCount: 16 | 32 | 64) => {
     const nextLanes = pattern.lanes.map((l) => {
@@ -529,6 +573,18 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
             )}
             <button
               type="button"
+              onClick={() => setAssistOpen((v) => !v)}
+              aria-pressed={assistOpen}
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold ${
+                assistOpen
+                  ? 'studio-btn-primary border-[var(--studio-accent)]'
+                  : 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
+              }`}
+            >
+              {lang === 'ar' ? 'المساعد' : 'Assistant'}
+            </button>
+            <button
+              type="button"
               onClick={() => setIsFullscreen((f) => !f)}
               aria-label={t.fullscreen}
               aria-pressed={isFullscreen}
@@ -678,7 +734,8 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
         )}
       </div>
 
-      {/* Step Grid */}
+      {/* Step Grid + Assistant */}
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row">
       <div
         className={`flex-1 min-h-0 overflow-auto studio-scroll ${
           viewport.isCompactLandscape ? 'p-2 space-y-1.5' : 'p-3 space-y-2'
@@ -755,7 +812,7 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
               </div>
 
               {/* 16/32/64 Step Pads (Supports Swipe-to-Draw across cells) */}
-              <div className="grid grid-cols-8 md:grid-cols-16 gap-1 flex-1 select-none">
+              <div className={`grid ${assistOpen ? 'grid-cols-8' : 'grid-cols-8 md:grid-cols-16'} gap-1 flex-1 select-none`}>
                 {lane.steps.slice(0, pattern.stepsCount).map((cell, idx) => {
                   const isBeatGroup = Math.floor(idx / 4) % 2 === 0;
                   const isPlayhead = activeStepIndex === idx;
@@ -787,6 +844,7 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
                     >
                       <div className="flex items-center justify-center gap-0.5 text-[8px] font-mono leading-none">
                         {cell.active && roll > 1 && <span className="text-amber-200">x{roll}</span>}
+                        {cell.active && cell.chord && <span>CH</span>}
                         {cell.active && cell.flam && <span className="text-[var(--studio-teal-text)]">FL</span>}
                         {cell.active && prob < 100 && <span className="text-rose-200">{prob}%</span>}
                       </div>
@@ -804,6 +862,18 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
             </div>
           );
         })}
+      </div>
+
+      {assistOpen && (
+        <StepAssistant
+          lang={lang}
+          value={assist}
+          onChange={setAssist}
+          onProgression={writeProgression}
+          onClearAll={clearAllSteps}
+          onClose={() => setAssistOpen(false)}
+        />
+      )}
       </div>
 
       {/* Selected Step Inspector: Velocity, Pitch, Pan, Probability, Flam, Roll */}
