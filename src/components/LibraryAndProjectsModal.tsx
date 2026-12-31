@@ -768,6 +768,7 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
 });
 
 interface ProjectsAndExportModalProps {
+  lang?: Language;
   mode: 'projects' | 'export';
   project: ProjectState;
   savedProjects: ProjectState[];
@@ -785,6 +786,7 @@ interface ProjectsAndExportModalProps {
 }
 
 export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
+  lang = 'en',
   mode,
   project,
   savedProjects,
@@ -802,10 +804,29 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'projects' | 'export'>(mode);
   const [busyMessage, setBusyMessage] = useState('');
+  const [working, setWorking] = useState(false);
   const [selectedStemTrackId, setSelectedStemTrackId] = useState(project.tracks[0]?.id ?? '');
   const projectBundleInputRef = useRef<HTMLInputElement>(null);
 
-  const safeSlug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'carrasco-studio-track';
+  const safeName = (name: string) =>
+    name.trim().toLowerCase().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
+  const safeSlug = safeName(project.name) || 'carrasco-studio-track';
+
+  // Runs one export with a visible progress screen; the pause lets it paint before the heavy work.
+  const withProgress = (task: () => Promise<void>) => async () => {
+    if (working) return;
+    setWorking(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      await task();
+    } catch (err) {
+      setBusyMessage(
+        `${lang === 'ar' ? 'التصدير فشل' : 'Export failed'}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    } finally {
+      setWorking(false);
+    }
+  };
 
   const handleExportProjectBundle = async () => {
     setBusyMessage('Packing project and vocal takes...');
@@ -900,7 +921,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
         const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, tr.id);
         const wav = encodeWavBuffer(left, right, sampleRate, project.bitDepth);
         stems.push({
-          filename: `${safeSlug}-stem-${tr.name.toLowerCase().replace(/\s+/g, '-')}.wav`,
+          filename: `${safeSlug}-stem-${safeName(tr.name)}.wav`,
           bytes: wav,
         });
       }
@@ -925,7 +946,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
       const wav = encodeWavBuffer(left, right, sampleRate, project.bitDepth);
       const result = await saveDesktopFile({
         bytes: wav,
-        defaultFilename: `${safeSlug}-${tr.name.toLowerCase().replace(/\s+/g, '-')}.wav`,
+        defaultFilename: `${safeSlug}-${safeName(tr.name)}.wav`,
         filterName: 'WAV Audio',
         extensions: ['wav'],
         mime: 'audio/wav',
@@ -1070,7 +1091,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
                   <button
                     type="button"
                     data-testid="export-project-bundle-btn"
-                    onClick={handleExportProjectBundle}
+                    onClick={withProgress(handleExportProjectBundle)}
                     className="h-8 px-3 rounded-lg bg-[var(--studio-surface)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] flex items-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5 text-[var(--studio-teal-text)]" />
@@ -1245,7 +1266,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={handleExportMasterWav}
+                  onClick={withProgress(handleExportMasterWav)}
                   className="h-12 px-4 rounded-xl studio-btn-primary text-xs font-bold flex items-center justify-center gap-2"
                 >
                   <FileAudio className="w-4 h-4" />
@@ -1254,7 +1275,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleExportMasterMp3}
+                  onClick={withProgress(handleExportMasterMp3)}
                   className="h-12 px-4 rounded-xl bg-[var(--studio-secondary)] hover:bg-[var(--studio-secondary-hover)] text-xs font-bold text-[var(--studio-accent-contrast)] flex items-center justify-center gap-2"
                 >
                   <Disc3 className="w-4 h-4" />
@@ -1263,7 +1284,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleExportAllStems}
+                  onClick={withProgress(handleExportAllStems)}
                   className="h-11 px-4 rounded-xl bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] flex items-center justify-center gap-2"
                 >
                   <Download className="w-4 h-4 text-[var(--studio-teal-text)]" />
@@ -1272,7 +1293,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleExportMidi}
+                  onClick={withProgress(handleExportMidi)}
                   className="h-11 px-4 rounded-xl bg-[var(--studio-elevated)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)] flex items-center justify-center gap-2"
                 >
                   <Music className="w-4 h-4 text-[var(--studio-violet-light)]" />
@@ -1296,14 +1317,14 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
                 </select>
                 <button
                   type="button"
-                  onClick={handleExportSelectedTrack}
+                  onClick={withProgress(handleExportSelectedTrack)}
                   className="h-9 px-3 rounded-lg bg-[var(--studio-surface)] hover:bg-[var(--studio-hover)] border border-[var(--studio-border)] text-xs font-semibold text-[var(--studio-text-strong)]"
                 >
                   Export Selected Track
                 </button>
                 <button
                   type="button"
-                  onClick={handleShareMix}
+                  onClick={withProgress(handleShareMix)}
                   className="h-9 px-3 rounded-lg bg-[var(--studio-teal-tint)] hover:bg-[var(--studio-teal)]/25 text-xs font-semibold text-[var(--studio-teal-text)] flex items-center gap-1.5"
                 >
                   <Share2 className="w-3.5 h-3.5" />
@@ -1313,9 +1334,37 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
             </>
           )}
 
-          {busyMessage && (
-            <div className="rounded-lg border border-[var(--studio-teal-border)] bg-[var(--studio-teal-tint)] px-3 py-2 text-xs text-[var(--studio-teal-text)]">
-              {busyMessage}
+          {(working || busyMessage) && (
+            <div
+              className="fixed inset-0 z-[220] bg-black/70 flex items-center justify-center p-4"
+              data-testid="export-progress"
+            >
+              <div
+                role="status"
+                aria-live="polite"
+                className="w-full max-w-xs rounded-2xl bg-[var(--studio-elevated)] border border-[var(--studio-accent-border)] p-4 flex flex-col items-center gap-3 text-center shadow-2xl"
+              >
+                {working && (
+                  <span className="w-10 h-10 rounded-full border-4 border-[var(--studio-border)] border-t-[var(--studio-accent)] animate-spin" />
+                )}
+                {working && (
+                  <span className="text-sm font-bold text-[var(--studio-text-strong)]">
+                    {lang === 'ar' ? 'جاري تجهيز الملف...' : 'Preparing your file...'}
+                  </span>
+                )}
+                <span dir="auto" className="text-xs text-[var(--studio-text)] break-words max-w-full">
+                  {busyMessage}
+                </span>
+                {!working && (
+                  <button
+                    type="button"
+                    onClick={() => setBusyMessage('')}
+                    className="h-10 w-full rounded-lg studio-btn-primary text-xs font-bold"
+                  >
+                    {lang === 'ar' ? 'تمام' : 'OK'}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
