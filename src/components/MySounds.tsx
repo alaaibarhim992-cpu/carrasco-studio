@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Folder, Play, Plus, Trash2, Upload } from 'lucide-react';
 import { readZip, soundFolder, SOUND_FOLDERS } from '../core/soundZip';
-import type { Language } from '../core/types';
+import type { DrumSampleType, Language } from '../core/types';
 
 /** The person's own samples. They stay in this device's storage and are never part of the app. */
 type Sound = { id: string; folder: string; name: string };
@@ -38,6 +38,46 @@ const put = (sound: Sound, blob: Blob) =>
     t.objectStore('list').put(sound);
     t.objectStore('data').put(blob, sound.id);
   });
+
+const DRUM_FOLDER: Partial<Record<DrumSampleType, string>> = {
+  kick: 'kick', snare: 'snare', clap: 'clap', hihat: 'hat', openhat: 'hat',
+  tom: 'tom', rim: 'rim', crash: 'cymbal', perc: 'perc',
+};
+
+async function soundFile(sound: Sound) {
+  const blob = await run<Blob>('readonly', (t) => t.objectStore('data').get(sound.id));
+  const type = /\.ogg$/i.test(sound.name) ? 'audio/ogg' : /\.mp3$/i.test(sound.name) ? 'audio/mpeg' : 'audio/wav';
+  // lower-case the extension: some packs use ".Ogg"
+  return new File([blob], sound.name.replace(/\.[^.]+$/, (e) => e.toLowerCase()), { type });
+}
+
+export const USE_MY_SOUNDS_KEY = 'carrasco-beat-my-sounds';
+
+/** One random sound from "My sounds" for each drum type a beat needs. */
+export async function pickMySounds(types: DrumSampleType[]): Promise<Map<DrumSampleType, File>> {
+  const picked = new Map<DrumSampleType, File>();
+  const all = await run<Sound[]>('readonly', (t) => t.objectStore('list').getAll());
+  for (const type of new Set(types)) {
+    let pool = all.filter((s) => s.folder === DRUM_FOLDER[type]);
+    const open = (s: Sound) => /open|ohat|ohh/i.test(s.name);
+    const prefer =
+      type === 'openhat' ? pool.filter(open)
+      : type === 'hihat' ? pool.filter((s) => !open(s))
+      : type === 'crash' ? pool.filter((s) => /crash/i.test(s.name))
+      : [];
+    if (prefer.length > 0) pool = prefer;
+    // a few tries: skip long recordings, which are not one-shot hits
+    for (let attempt = 0; attempt < 6 && pool.length > 0; attempt++) {
+      const sound = pool[Math.floor(Math.random() * pool.length)];
+      const file = await soundFile(sound);
+      if (file.size < 250_000) {
+        picked.set(type, file);
+        break;
+      }
+    }
+  }
+  return picked;
+}
 
 export const MySounds: React.FC<{ lang: Language; onAdd: (file: File) => Promise<void> }> = ({ lang, onAdd }) => {
   const ar = lang === 'ar';
@@ -95,16 +135,9 @@ export const MySounds: React.FC<{ lang: Language; onAdd: (file: File) => Promise
     }
   };
 
-  const load = async (sound: Sound) => {
-    const blob = await run<Blob>('readonly', (t) => t.objectStore('data').get(sound.id));
-    const type = /\.ogg$/i.test(sound.name) ? 'audio/ogg' : /\.mp3$/i.test(sound.name) ? 'audio/mpeg' : 'audio/wav';
-    // lower-case the extension: some packs use ".Ogg"
-    return new File([blob], sound.name.replace(/\.[^.]+$/, (e) => e.toLowerCase()), { type });
-  };
-
   const play = async (sound: Sound) => {
     player.current?.pause();
-    const url = URL.createObjectURL(await load(sound));
+    const url = URL.createObjectURL(await soundFile(sound));
     const audio = new Audio(url);
     audio.onended = () => URL.revokeObjectURL(url);
     player.current = audio;
@@ -169,7 +202,7 @@ export const MySounds: React.FC<{ lang: Language; onAdd: (file: File) => Promise
                       aria-label={ar ? 'ضيفه في Workspace' : 'Add to Workspace'}
                       onClick={async () => {
                         try {
-                          await onAdd(await load(sound));
+                          await onAdd(await soundFile(sound));
                           setStatus(ar ? `اتضاف في Workspace: ${sound.name}` : `Added: ${sound.name}`);
                         } catch {
                           setStatus(ar ? 'الصوت ده ماقدرتش أضيفه.' : 'Could not add this sound.');

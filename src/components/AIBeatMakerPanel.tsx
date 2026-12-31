@@ -1,3 +1,4 @@
+import { USE_MY_SOUNDS_KEY } from './MySounds';
 import { parseSongSeconds } from '../core/ai/songArranger';
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -179,6 +180,13 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
   });
   const [generated, setGenerated] = useState<GeneratedBeatResult | null>(null);
   const [replacePattern, setReplacePattern] = useState(true);
+  const [useMySounds, setUseMySounds] = useState(() => {
+    try {
+      return localStorage.getItem(USE_MY_SOUNDS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
   // 'auto' follows the prompt ("3 دقائق"); 0 keeps a short loop.
   const [songLength, setSongLength] = useState<'auto' | number>('auto');
   const withSongLength = (beat: GeneratedBeatResult): GeneratedBeatResult => ({
@@ -979,6 +987,22 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
                         </option>
                       ))}
                     </select>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-[var(--studio-text-strong)]">
+                    <input
+                      type="checkbox"
+                      checked={useMySounds}
+                      onChange={(e) => {
+                        setUseMySounds(e.target.checked);
+                        try {
+                          localStorage.setItem(USE_MY_SOUNDS_KEY, e.target.checked ? 'on' : 'off');
+                        } catch {
+                          // storage blocked: the choice lasts for this screen only
+                        }
+                      }}
+                      className="w-4 h-4"
+                    />
+                    {lang === 'ar' ? 'استخدم أصواتي في الدرامز' : 'Use my sounds for drums'}
                   </label>
                 </div>
 
