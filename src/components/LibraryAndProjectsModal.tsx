@@ -25,7 +25,7 @@ import {
   PROJECT_TEMPLATES,
   VOCAL_PRESETS,
 } from '../core/presets';
-import { encodeMp3Buffer, encodeWavBuffer } from '../core/wavEncoder';
+import { encodeMp3BufferAsync, encodeWavBuffer } from '../core/wavEncoder';
 import { SUPPORTED_AUDIO_ACCEPT, validateAudioFile } from '../core/waveformCache';
 import { AudioAssetRecord, Language, ProjectState } from '../core/types';
 import { UI_TEXT } from '../core/i18n';
@@ -810,7 +810,8 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
 
   const safeName = (name: string) =>
     name.trim().toLowerCase().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
-  const safeSlug = safeName(project.name) || 'carrasco-studio-track';
+  const [exportName, setExportName] = useState('');
+  const safeSlug = safeName(exportName) || safeName(project.name) || 'carrasco-studio-track';
 
   // Runs one export with a visible progress screen; the pause lets it paint before the heavy work.
   const withProgress = (task: () => Promise<void>) => async () => {
@@ -896,8 +897,11 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
     setBusyMessage('Encoding 320kbps MP3...');
     try {
       await onEnsureAssetsLoaded?.();
+      setBusyMessage(lang === 'ar' ? 'جاري تجميع الصوت...' : 'Rendering audio...');
       const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project);
-      const mp3 = encodeMp3Buffer(left, right, sampleRate, 320);
+      const mp3 = await encodeMp3BufferAsync(left, right, sampleRate, 320, (f) =>
+        setBusyMessage(`MP3 ${Math.round(f * 100)}%`)
+      );
       const result = await saveDesktopFile({
         bytes: mp3,
         defaultFilename: `${safeSlug}.mp3`,
@@ -1261,6 +1265,18 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
                   </select>
                 </label>
               </div>
+
+              <label className="block text-xs text-[var(--studio-text-secondary)]">
+                {lang === 'ar' ? 'اسم الملف' : 'File name'}
+                <input
+                  type="text"
+                  dir="auto"
+                  value={exportName}
+                  onChange={(e) => setExportName(e.target.value)}
+                  placeholder={project.name}
+                  className="mt-1 w-full h-9 rounded-lg bg-[var(--studio-well-bg)] border border-[var(--studio-border)] px-2.5 text-xs text-[var(--studio-text-strong)]"
+                />
+              </label>
 
               {/* Export Actions */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
