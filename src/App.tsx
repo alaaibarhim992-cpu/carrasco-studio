@@ -3957,6 +3957,7 @@ export function App() {
 
       {modalMode && (
         <ProjectsAndExportModal
+          lang={lang}
           mode={modalMode}
           project={project}
           savedProjects={savedProjects}
