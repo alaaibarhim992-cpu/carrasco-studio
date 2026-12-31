@@ -127,20 +127,28 @@ export async function saveDesktopFile(options: {
   mime: string;
   dialogTitle: string;
 }): Promise<'saved' | 'cancelled'> {
-  const bridge = getTauriBridge();
-  if (bridge?.dialog?.save && bridge?.fs?.writeFile) {
-    try {
-      const targetPath = await bridge.dialog.save({
-        title: options.dialogTitle,
-        defaultPath: options.defaultFilename,
-        filters: [{ name: options.filterName, extensions: options.extensions }],
-      });
-      if (!targetPath) return 'cancelled';
-      await bridge.fs.writeFile(targetPath, options.bytes);
-      return 'saved';
-    } catch {
-      return 'cancelled';
-    }
+  let save = getTauriBridge()?.dialog?.save;
+  let writeFile = getTauriBridge()?.fs?.writeFile;
+  // The packaged apps don't expose window.__TAURI__, so load the plugins directly.
+  // (A plain <a download> saves nothing inside the Android WebView.)
+  if ((!save || !writeFile) && isDesktopApp()) {
+    const [dialog, fs] = await Promise.all([
+      import('@tauri-apps/plugin-dialog'),
+      import('@tauri-apps/plugin-fs'),
+    ]);
+    save = dialog.save as NonNullable<typeof save>;
+    writeFile = fs.writeFile;
+  }
+  if (save && writeFile) {
+    // The system "save as" screen: this is where the person picks the folder.
+    const targetPath = await save({
+      title: options.dialogTitle,
+      defaultPath: options.defaultFilename,
+      filters: [{ name: options.filterName, extensions: options.extensions }],
+    });
+    if (!targetPath) return 'cancelled';
+    await writeFile(targetPath, options.bytes);
+    return 'saved';
   }
 
   if (typeof document === 'undefined') return 'cancelled';
@@ -176,13 +184,14 @@ export async function saveDesktopStemsFolder(
         await bridge.fs.writeFile(`${dir.replace(/[/\\]+$/, '')}${sep}${stem.filename}`, stem.bytes);
       }
       return 'saved';
-    } catch {
-      return 'cancelled';
+    } catch (error) {
+      throw error;
     }
   }
 
+  // Android has no folder picker: each track gets its own "save as" screen.
   for (const stem of stems) {
-    await saveDesktopFile({
+    const result = await saveDesktopFile({
       bytes: stem.bytes,
       defaultFilename: stem.filename,
       filterName: 'WAV Audio',
@@ -190,6 +199,7 @@ export async function saveDesktopStemsFolder(
       mime: 'audio/wav',
       dialogTitle: `Save ${stem.filename}`,
     });
+    if (result === 'cancelled') return 'cancelled';
   }
   return 'saved';
 }
