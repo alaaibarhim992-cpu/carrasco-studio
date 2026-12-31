@@ -64,12 +64,12 @@ export function encodeWavBuffer(
   return bytes;
 }
 
-export function encodeMp3Buffer(
+function* mp3Steps(
   left: Float32Array,
   right: Float32Array,
   sampleRate: number,
-  kbps = 320
-): Uint8Array {
+  kbps: number
+): Generator<number, Uint8Array> {
   const numFrames = Math.max(left.length, right.length);
   const pcmL = new Int16Array(numFrames);
   const pcmR = new Int16Array(numFrames);
@@ -91,6 +91,7 @@ export function encodeMp3Buffer(
     if (mp3buf && mp3buf.length > 0) {
       chunks.push(new Uint8Array(mp3buf));
     }
+    if ((i / blockSize) % 200 === 199) yield i / numFrames;
   }
 
   const endBuf = encoder.flush();
@@ -106,6 +107,36 @@ export function encodeMp3Buffer(
     pos += c.length;
   }
   return out;
+}
+
+export function encodeMp3Buffer(
+  left: Float32Array,
+  right: Float32Array,
+  sampleRate: number,
+  kbps = 320
+): Uint8Array {
+  const steps = mp3Steps(left, right, sampleRate, kbps);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Same encoder, but lets the screen repaint and reports progress (0..1). */
+export async function encodeMp3BufferAsync(
+  left: Float32Array,
+  right: Float32Array,
+  sampleRate: number,
+  kbps: number,
+  onProgress: (fraction: number) => void
+): Promise<Uint8Array> {
+  const steps = mp3Steps(left, right, sampleRate, kbps);
+  let step = steps.next();
+  while (!step.done) {
+    onProgress(step.value);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step = steps.next();
+  }
+  return step.value;
 }
 
 export function computeWaveformPeaks(samples: Float32Array, numPeaks = 140): number[] {

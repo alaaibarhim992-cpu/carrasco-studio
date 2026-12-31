@@ -1,3 +1,4 @@
+import { renderScheduled, type TimedEvent } from './offlineScheduler';
 import {
   applyMidSideWidth,
   computeFormantShiftFreqs,
@@ -5086,23 +5087,28 @@ export class CarrascoAudioEngine {
         dryInstWet = revIn;
       }
 
+      const events: TimedEvent[] = [];
       for (const clip of trackClips) {
         if (clip.startBeat >= maxBeat) continue;
         if (clip.type === 'midi' && clip.notes) {
           for (const note of clip.notes) {
             const when = (clip.startBeat + note.startBeat) * secPerBeat;
             if (when >= totalDurationSec) continue;
-            triggerInstrumentNote(
-              dryOff,
-              dryOff.destination,
-              track.instrument,
-              note.pitch,
-              note.velocity,
-              when,
-              note.durationBeats * secPerBeat,
-              trackInstParams,
-              dryInstWet
-            );
+            events.push({
+              when: when,
+              play: () =>
+                triggerInstrumentNote(
+                  dryOff,
+                  dryOff.destination,
+                  track.instrument,
+                  note.pitch,
+                  note.velocity,
+                  when,
+                  note.durationBeats * secPerBeat,
+                  trackInstParams,
+                  dryInstWet
+                ),
+            });
           }
         } else if (clip.type === 'pattern' && clip.patternId) {
           const pattern = project.patterns.find((p) => p.id === clip.patternId);
@@ -5126,46 +5132,58 @@ export class CarrascoAudioEngine {
               const roll = Math.max(1, Math.min(4, cell.rollCount ?? 1));
               const subStepDur = secPerBeat / 4 / roll;
               if (cell.flam) {
-                triggerDrumHit(
-                  dryOff,
-                  dryOff.destination,
-                  lane.sampleType,
-                  cell.velocity * lane.volume * 0.62,
-                  lane.pitch + cell.pitchOffset,
-                  lane.pan + cell.panOffset,
-                  when + 0.016,
-                  customBuf,
-                  undefined,
-                  laneVoice
-                );
+                events.push({
+                  when: when + 0.016,
+                  play: () =>
+                    triggerDrumHit(
+                      dryOff,
+                      dryOff.destination,
+                      lane.sampleType,
+                      cell.velocity * lane.volume * 0.62,
+                      lane.pitch + cell.pitchOffset,
+                      lane.pan + cell.panOffset,
+                      when + 0.016,
+                      customBuf,
+                      undefined,
+                      laneVoice
+                    ),
+                });
               }
               for (let r = 0; r < roll; r++) {
                 const ramp = roll > 1 ? 0.78 + 0.22 * (r / (roll - 1)) : 1;
-                triggerDrumHit(
-                  dryOff,
-                  dryOff.destination,
-                  lane.sampleType,
-                  cell.velocity * lane.volume * ramp,
-                  lane.pitch + cell.pitchOffset,
-                  lane.pan + cell.panOffset,
-                  when + r * subStepDur,
-                  customBuf,
-                  undefined,
-                  laneVoice
-                );
+                events.push({
+                  when: when + r * subStepDur,
+                  play: () =>
+                    triggerDrumHit(
+                      dryOff,
+                      dryOff.destination,
+                      lane.sampleType,
+                      cell.velocity * lane.volume * ramp,
+                      lane.pitch + cell.pitchOffset,
+                      lane.pan + cell.panOffset,
+                      when + r * subStepDur,
+                      customBuf,
+                      undefined,
+                      laneVoice
+                    ),
+                });
                 for (const iv of cell.chord ?? []) {
-                  triggerDrumHit(
-                    dryOff,
-                    dryOff.destination,
-                    lane.sampleType,
-                    cell.velocity * lane.volume * ramp,
-                    lane.pitch + cell.pitchOffset + iv,
-                    lane.pan + cell.panOffset,
-                    when + r * subStepDur,
-                    customBuf,
-                    undefined,
-                    laneVoice
-                  );
+                  events.push({
+                    when: when + r * subStepDur,
+                    play: () =>
+                      triggerDrumHit(
+                        dryOff,
+                        dryOff.destination,
+                        lane.sampleType,
+                        cell.velocity * lane.volume * ramp,
+                        lane.pitch + cell.pitchOffset + iv,
+                        lane.pan + cell.panOffset,
+                        when + r * subStepDur,
+                        customBuf,
+                        undefined,
+                        laneVoice
+                      ),
+                  });
                 }
               }
             }
@@ -5180,25 +5198,30 @@ export class CarrascoAudioEngine {
                 (buf.duration - offsetSec) / clipSpeed(clip)
               );
               if (durSec > 0.005) {
-                const src = dryOff.createBufferSource();
-                src.buffer = buf;
-                connectClipSound(
-                  dryOff,
-                  src,
-                  dryOff.destination,
-                  clip,
-                  clip.startBeat * secPerBeat,
-                  0,
-                  Math.min(clip.durationBeats * secPerBeat, (buf.duration - offsetSec) / clipSpeed(clip))
-                );
-                src.start(clip.startBeat * secPerBeat, offsetSec, durSec * clipSpeed(clip));
+                events.push({
+                  when: clip.startBeat * secPerBeat,
+                  play: () => {
+                    const src = dryOff.createBufferSource();
+                    src.buffer = buf;
+                    connectClipSound(
+                      dryOff,
+                      src,
+                      dryOff.destination,
+                      clip,
+                      clip.startBeat * secPerBeat,
+                      0,
+                      Math.min(clip.durationBeats * secPerBeat, (buf.duration - offsetSec) / clipSpeed(clip))
+                    );
+                    src.start(clip.startBeat * secPerBeat, offsetSec, durSec * clipSpeed(clip));
+                  },
+                });
               }
             }
           }
         }
       }
 
-      const dryRendered = await dryOff.startRendering();
+      const dryRendered = await renderScheduled(dryOff, events);
       const dryL = new Float32Array(dryRendered.getChannelData(0));
       const dryR =
         dryRendered.numberOfChannels > 1 ? new Float32Array(dryRendered.getChannelData(1)) : new Float32Array(dryL);
