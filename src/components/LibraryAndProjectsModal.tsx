@@ -15,6 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { MySounds } from './MySounds';
 import { audioEngine } from '../core/audioEngine';
 import { decodeMidiFile, encodeMidiFile } from '../core/midiCodec';
 import {
@@ -506,6 +507,8 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
                 )}
               </section>
             )}
+
+            {showKits && <MySounds lang={lang} onAdd={onImportAudioClip} />}
 
             {/* Drum Kits + Melodic Loops */}
             {(showKits || showLoops) && (
