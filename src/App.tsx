@@ -137,6 +137,7 @@ import {
   useDesktopShortcuts,
 } from './desktop/shortcuts';
 import { useViewportOrientation } from './hooks/useViewportOrientation';
+import { pickMySounds, USE_MY_SOUNDS_KEY } from './components/MySounds';
 
 // Grand piano with keys, matching the app design.
 const Piano = createLucideIcon('PianoRoll', [
@@ -3608,7 +3609,42 @@ export function App() {
                 isPlaying={isPlaying}
                 onTogglePlay={handleTogglePlay}
                 onUpdateTrack={handleUpdateTrack}
-                onInsertBeatToProject={(beat: GeneratedBeatResult, replacePattern: boolean) => {
+                onInsertBeatToProject={async (generated: GeneratedBeatResult, replacePattern: boolean) => {
+                  let beat = generated;
+                  let useMine = true;
+                  try {
+                    useMine = localStorage.getItem(USE_MY_SOUNDS_KEY) !== 'off';
+                  } catch {
+                    // storage blocked: keep the default
+                  }
+                  if (useMine) {
+                    try {
+                      const files = await pickMySounds(beat.pattern.lanes.map((l) => l.sampleType));
+                      const ids = new Map<string, string>();
+                      for (const [type, file] of files) {
+                        let asset = Object.values(audioAssets).find((x) => x.name === file.name);
+                        if (!asset) {
+                          const added = await audioEngine.decodeUploadedFile(file);
+                          setAudioAssets((prev) => ({ ...prev, [added.id]: added }));
+                          await persistAudioAsset(added);
+                          asset = added;
+                        }
+                        await audioEngine.loadAudioAsset(asset);
+                        ids.set(type, asset.id);
+                      }
+                      beat = {
+                        ...beat,
+                        pattern: {
+                          ...beat.pattern,
+                          lanes: beat.pattern.lanes.map((l) =>
+                            ids.has(l.sampleType) ? { ...l, customAudioId: ids.get(l.sampleType) } : l
+                          ),
+                        },
+                      };
+                    } catch {
+                      showToast(lang === 'ar' ? 'ماقدرتش أقرا أصواتك، فاستخدمت أصوات التطبيق' : 'Could not read your sounds, used the built-in ones');
+                    }
+                  }
                   commitProject((prev) =>
                     applyGeneratedBeatToProject(prev, beat, { replaceExistingPattern: replacePattern })
                   );
