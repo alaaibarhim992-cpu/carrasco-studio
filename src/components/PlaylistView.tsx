@@ -2340,23 +2340,23 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
           v === 0 ? (ar ? 'النص' : 'Center') : `${v < 0 ? (ar ? 'شمال' : 'L') : ar ? 'يمين' : 'R'} ${Math.round(Math.abs(v) * 100)}%`;
         const percent = (v: number) => `${Math.round(v * 100)}%`;
         const panControl = (value: number, commit: (v: number) => void) => (
-          <div className="space-y-1">
+          <div className="space-y-2">
             <ClipSlider label={ar ? 'السماعة' : 'Pan'} value={value} min={-1} max={1} step={0.05} format={panText} onCommit={commit} />
-            <div dir="ltr" className="grid grid-cols-3 gap-1">
+            <div dir="ltr" className="grid grid-cols-3 gap-2">
               {[
-                { v: -1, text: ar ? 'شمال بس' : 'Left only' },
+                { v: -1, text: ar ? 'شمال' : 'Left' },
                 { v: 0, text: ar ? 'النص' : 'Center' },
-                { v: 1, text: ar ? 'يمين بس' : 'Right only' },
+                { v: 1, text: ar ? 'يمين' : 'Right' },
               ].map((b) => (
                 <button
                   key={b.v}
                   type="button"
                   aria-pressed={value === b.v}
                   onClick={() => commit(b.v)}
-                  className={`h-8 rounded-md border text-[11px] font-semibold ${
+                  className={`h-10 rounded-xl border text-xs font-bold transition-all active:scale-[0.97] ${
                     value === b.v
-                      ? 'studio-btn-primary border-transparent'
-                      : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text)]'
+                      ? 'studio-btn-primary border-transparent shadow-lg shadow-orange-500/25'
+                      : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text)] hover:bg-[var(--studio-hover)]'
                   }`}
                 >
                   {b.text}
@@ -2365,80 +2365,205 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
             </div>
           </div>
         );
+
+        const muteAllLanes = () => {
+          if (!pattern) return;
+          onUpdatePattern({
+            ...pattern,
+            lanes: pattern.lanes.map((l) => ({ ...l, mute: true })),
+          });
+        };
+        const unmuteAllLanes = () => {
+          if (!pattern) return;
+          onUpdatePattern({
+            ...pattern,
+            lanes: pattern.lanes.map((l) => ({ ...l, mute: false })),
+          });
+        };
+        const centerAllPans = () => {
+          if (!pattern) return;
+          onUpdatePattern({
+            ...pattern,
+            lanes: pattern.lanes.map((l) => ({ ...l, pan: 0 })),
+          });
+        };
+        const resetVolumes = () => {
+          if (!pattern) return;
+          onUpdatePattern({
+            ...pattern,
+            lanes: pattern.lanes.map((l) => ({ ...l, volume: 1 })),
+          });
+        };
+
         return createPortal(
           <div
-            className="fixed inset-0 z-[200] bg-black/60 flex items-center justify-center p-3"
-            onClick={() => setSoundClipId(null)}
+            className="fixed inset-0 z-[200] flex flex-col bg-[var(--studio-bg)]"
+            data-testid="clip-sound-panel"
+            role="dialog"
+            aria-label={`Sound settings for ${clip.name}`}
           >
+            {/* Full-screen header */}
             <div
-              role="dialog"
-              aria-label={`Sound settings for ${clip.name}`}
-              data-testid="clip-sound-panel"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm max-h-full overflow-y-auto p-3 rounded-2xl bg-[var(--studio-elevated)] border border-[var(--studio-border)] shadow-2xl space-y-3"
-              style={{ boxShadow: `0 0 24px ${clip.color}55` }}
+              className="shrink-0 flex items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 border-b border-[var(--studio-border)]"
+              style={{
+                background: `linear-gradient(135deg, ${clip.color}22 0%, transparent 60%)`,
+              }}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[var(--studio-text-strong)] truncate">{clip.name}</span>
-                <button
-                  type="button"
-                  aria-label={ar ? 'قفل' : 'Close'}
-                  onClick={() => setSoundClipId(null)}
-                  className="w-8 h-8 shrink-0 rounded-md flex items-center justify-center text-[var(--studio-text-muted)]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              <button
+                type="button"
+                aria-label={ar ? 'رجوع' : 'Back'}
+                onClick={() => setSoundClipId(null)}
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-[var(--studio-well-bg)] border border-[var(--studio-border)] text-[var(--studio-text)] active:scale-95"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] uppercase tracking-wider text-[var(--studio-text-muted)] font-semibold">
+                  {ar ? 'صوت كل آلة' : 'Per-instrument sounds'}
+                </div>
+                <div className="text-base font-bold text-[var(--studio-text-strong)] truncate">{clip.name}</div>
               </div>
+              {clip.type === 'pattern' && pattern && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={unmuteAllLanes}
+                    className="h-9 px-3 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 active:scale-95"
+                  >
+                    {ar ? 'تشغيل الكل' : 'Unmute all'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={muteAllLanes}
+                    className="h-9 px-3 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 active:scale-95"
+                  >
+                    {ar ? 'كتم الكل' : 'Mute all'}
+                  </button>
+                </div>
+              )}
+            </div>
 
+            {/* Scrollable body — full width & height */}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 pb-[max(24px,env(safe-area-inset-bottom))]">
               {clip.type === 'audio' && (
-                <>
+                <div className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-elevated)] p-4 space-y-4 shadow-xl">
                   {panControl(clip.pan ?? 0, (v) => onUpdateClip(clip.id, { pan: v }))}
                   <ClipSlider label={ar ? 'الصوت' : 'Volume'} value={clip.gain ?? 1} min={0} max={2} step={0.05} format={percent} onCommit={(v) => onUpdateClip(clip.id, { gain: v })} />
                   <ClipSlider label={ar ? 'السرعة والطبقة' : 'Speed & pitch'} value={clip.speed ?? 1} min={0.5} max={2} step={0.05} format={(v) => `${v.toFixed(2)}x`} onCommit={(v) => onUpdateClip(clip.id, { speed: v })} />
-                  <ClipSlider label={ar ? 'دخول تدريجي' : 'Fade in'} value={clip.fadeInSec ?? 0} min={0} max={5} step={0.05} format={(v) => `${v.toFixed(2)} s`} onCommit={(v) => onUpdateClip(clip.id, { fadeInSec: v })} />
-                  <ClipSlider label={ar ? 'خروج تدريجي' : 'Fade out'} value={clip.fadeOutSec ?? 0} min={0} max={5} step={0.05} format={(v) => `${v.toFixed(2)} s`} onCommit={(v) => onUpdateClip(clip.id, { fadeOutSec: v })} />
-                </>
+                  <div className="grid grid-cols-2 gap-3">
+                    <ClipSlider label={ar ? 'دخول تدريجي' : 'Fade in'} value={clip.fadeInSec ?? 0} min={0} max={5} step={0.05} format={(v) => `${v.toFixed(2)} s`} onCommit={(v) => onUpdateClip(clip.id, { fadeInSec: v })} />
+                    <ClipSlider label={ar ? 'خروج تدريجي' : 'Fade out'} value={clip.fadeOutSec ?? 0} min={0} max={5} step={0.05} format={(v) => `${v.toFixed(2)} s`} onCommit={(v) => onUpdateClip(clip.id, { fadeOutSec: v })} />
+                  </div>
+                </div>
               )}
 
-              {clip.type === 'pattern' &&
-                pattern?.lanes.map((lane) => {
-                  const patch = (change: Partial<DrumLane>) =>
-                    onUpdatePattern({
-                      ...pattern,
-                      lanes: pattern.lanes.map((l) => (l.id === lane.id ? { ...l, ...change } : l)),
-                    });
-                  return (
-                    <div key={lane.id} className="rounded-xl border border-[var(--studio-border)] p-2 space-y-1">
-                      <span className="text-xs font-bold text-[var(--studio-text-strong)]">{lane.name}</span>
-                      <select
-                        aria-label={ar ? `صوت ${lane.name}` : `${lane.name} sound`}
-                        value=""
-                        onChange={(e) => {
-                          const next = soundChoices(lane.sampleType)[Number(e.target.value)];
-                          if (next) patch({ voice: cloneLaneVoiceSpec(next.voice), name: next.name, customAudioId: undefined });
-                        }}
-                        className="w-full h-9 rounded-md bg-[var(--studio-well-bg)] border border-[var(--studio-border)] px-2 text-xs text-[var(--studio-text-strong)]"
-                      >
-                        <option value="" disabled>{ar ? 'غيّر الصوت...' : 'Change sound...'}</option>
-                        {soundChoices(lane.sampleType).map((c, i) => (
-                          <option key={`${c.kit}-${c.name}-${i}`} value={i}>
-                            {c.name} · {c.kit}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        aria-pressed={lane.mute}
-                        onClick={() => patch({ mute: !lane.mute })}
-                        className="w-full h-8 rounded-md border border-[var(--studio-border)] bg-[var(--studio-well-bg)] text-[11px] font-semibold text-[var(--studio-text)]"
-                      >
-                        {lane.mute ? (ar ? 'رجّع الصوت ده' : 'Restore this sound') : ar ? 'شيل الصوت ده' : 'Remove this sound'}
-                      </button>
-                      {panControl(lane.pan, (v) => patch({ pan: v }))}
-                      <ClipSlider label={ar ? 'الصوت' : 'Volume'} value={lane.volume} min={0} max={1.5} step={0.05} format={percent} onCommit={(v) => patch({ volume: v })} />
-                    </div>
-                  );
-                })}
+              {clip.type === 'pattern' && pattern && (
+                <>
+                  {/* Quick actions bar */}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={centerAllPans}
+                      className="h-9 px-3 rounded-xl text-[11px] font-semibold bg-[var(--studio-well-bg)] border border-[var(--studio-border)] text-[var(--studio-text)] active:scale-95"
+                    >
+                      {ar ? 'توسيط كل السماعات' : 'Center all pans'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetVolumes}
+                      className="h-9 px-3 rounded-xl text-[11px] font-semibold bg-[var(--studio-well-bg)] border border-[var(--studio-border)] text-[var(--studio-text)] active:scale-95"
+                    >
+                      {ar ? 'تصفير الصوت' : 'Reset volumes'}
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {pattern.lanes.map((lane, idx) => {
+                      const patch = (change: Partial<DrumLane>) =>
+                        onUpdatePattern({
+                          ...pattern,
+                          lanes: pattern.lanes.map((l) => (l.id === lane.id ? { ...l, ...change } : l)),
+                        });
+                      const isMuted = !!lane.mute;
+                      return (
+                        <div
+                          key={lane.id}
+                          className={`rounded-2xl border p-4 space-y-3 transition-all ${
+                            isMuted
+                              ? 'border-rose-500/30 bg-rose-500/5 opacity-75'
+                              : 'border-[var(--studio-border)] bg-[var(--studio-elevated)] shadow-lg'
+                          }`}
+                          style={!isMuted ? { boxShadow: `0 4px 20px ${clip.color}18` } : undefined}
+                        >
+                          {/* Lane header */}
+                          <div className="flex items-center gap-3">
+                            <div
+                              className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black shrink-0"
+                              style={{
+                                background: `${clip.color}22`,
+                                color: clip.color,
+                                border: `1px solid ${clip.color}44`,
+                              }}
+                            >
+                              {idx + 1}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-bold text-[var(--studio-text-strong)] truncate">{lane.name}</div>
+                              <div className="text-[10px] text-[var(--studio-text-muted)]">
+                                {lane.sampleType}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              aria-pressed={isMuted}
+                              onClick={() => patch({ mute: !lane.mute })}
+                              className={`h-9 px-3 rounded-xl text-[11px] font-bold border transition-all active:scale-95 ${
+                                isMuted
+                                  ? 'bg-rose-500 text-white border-rose-400 shadow-md shadow-rose-500/30'
+                                  : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text)]'
+                              }`}
+                            >
+                              {isMuted ? (ar ? 'مكتوم' : 'Muted') : ar ? 'كتم' : 'Mute'}
+                            </button>
+                          </div>
+
+                          {/* Sound picker */}
+                          <select
+                            aria-label={ar ? `صوت ${lane.name}` : `${lane.name} sound`}
+                            value=""
+                            onChange={(e) => {
+                              const next = soundChoices(lane.sampleType)[Number(e.target.value)];
+                              if (next) patch({ voice: cloneLaneVoiceSpec(next.voice), name: next.name, customAudioId: undefined });
+                            }}
+                            className="w-full h-11 rounded-xl bg-[var(--studio-well-bg)] border border-[var(--studio-border)] px-3 text-sm text-[var(--studio-text-strong)] appearance-none"
+                          >
+                            <option value="" disabled>
+                              {ar ? 'غيّر الصوت...' : 'Change sound...'}
+                            </option>
+                            {soundChoices(lane.sampleType).map((c, i) => (
+                              <option key={`${c.kit}-${c.name}-${i}`} value={i}>
+                                {c.name} · {c.kit}
+                              </option>
+                            ))}
+                          </select>
+
+                          {/* Pan + Volume */}
+                          {panControl(lane.pan, (v) => patch({ pan: v }))}
+                          <ClipSlider
+                            label={ar ? 'الصوت' : 'Volume'}
+                            value={lane.volume}
+                            min={0}
+                            max={1.5}
+                            step={0.05}
+                            format={percent}
+                            onCommit={(v) => patch({ volume: v })}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           </div>,
           document.body
