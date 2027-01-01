@@ -31,8 +31,238 @@ export const InstrumentIllustration: React.FC<Props> = ({
 
 const F = 'currentColor';
 
+
 function draw(id: string): React.ReactNode {
+  // Dedicated silhouettes for instruments that previously shared a generic drawing.
+  // Keep each instrument visually recognizable at the small card-preview size.
   switch (id) {
+    case 'viola':
+      return violinLike(1.12, false);
+    case 'cello':
+      return (
+        <g fill={F}>
+          <path d="M75 7h10v20l8 9v12c13 5 19 17 16 29-3 13-15 19-29 19S54 87 51 74c-3-12 3-24 16-29V36l8-9z" opacity=".94"/>
+          <path d="M79 11v73M71 45h18" stroke={F} strokeWidth="2" opacity=".45"/>
+          <path d="M62 56c-6 8-5 17 1 23M98 56c6 8 5 17-1 23" fill="none" stroke={F} strokeWidth="2" opacity=".6"/>
+          <path d="M80 89v8" stroke={F} strokeWidth="3"/>
+        </g>
+      );
+    case 'double-bass':
+      return (
+        <g fill={F}>
+          <path d="M74 4h12v25l10 10v12c18 7 26 22 21 37-4 11-17 16-37 16S47 99 43 88c-5-15 3-30 21-37V39l10-10z" opacity=".94"/>
+          <path d="M80 8v82M69 49h22" stroke={F} strokeWidth="2" opacity=".45"/>
+          <path d="M80 98v2" stroke={F} strokeWidth="4"/>
+        </g>
+      );
+    case 'nylon-guitar':
+      return (
+        <g fill={F}>
+          <path d="M55 46c-11-9-27-3-27 13 0 9 6 16 15 18 5 12 20 17 31 9 10-7 11-21 3-29-4-4-9-6-13-6-2-3-5-4-9-5z" opacity=".95"/>
+          <path d="M61 49L111 9l8 8-45 48" opacity=".94"/>
+          <path d="M111 9l11-4 3 3-6 9z" opacity=".9"/>
+          <circle cx="58" cy="65" r="8" opacity=".28"/>
+          <path d="M61 47L81 75M65 43L85 71M69 39L89 67" stroke={F} strokeWidth="1" opacity=".55"/>
+        </g>
+      );
+    case 'plucks':
+      return (
+        <g fill={F}>
+          <path d="M25 44l91-16 18 16-18 30-91-16z" opacity=".94"/>
+          {[0,1,2,3,4,5,6,7].map(i => <path key={i} d={`M${34+i*10} 39L${34+i*10} 67`} stroke={F} strokeWidth="1.3" opacity=".55"/>)}
+          <path d="M22 44l-8 14 8 14" fill="none" stroke={F} strokeWidth="4"/>
+        </g>
+      );
+    case 'ney':
+      return (
+        <g fill={F}>
+          <path d="M26 80L118 18" stroke={F} strokeWidth="12" strokeLinecap="round"/>
+          <path d="M30 78L122 16" stroke="#000" strokeWidth="2" opacity=".25"/>
+          {[0,1,2,3,4,5].map(i => <circle key={i} cx={42+i*12} cy={68-i*8} r="2.8" opacity=".65"/>)}
+          <path d="M114 14l13-8" stroke={F} strokeWidth="5" strokeLinecap="round"/>
+        </g>
+      );
+    case 'flute':
+      return (
+        <g fill={F}>
+          <rect x="12" y="43" width="136" height="12" rx="6" opacity=".94"/>
+          <rect x="18" y="39" width="10" height="20" rx="3" opacity=".7"/>
+          {[0,1,2,3,4,5,6].map(i => <circle key={i} cx={48+i*13} cy="49" r="3" fill="#111" opacity=".8"/>)}
+          <path d="M135 43v12" stroke="#111" strokeWidth="2" opacity=".7"/>
+        </g>
+      );
+    case 'clarinet':
+      return (
+        <g fill={F}>
+          <path d="M74 8h12v62l-6 24-6-24z" opacity=".95"/>
+          <path d="M74 8l6-6 6 6" opacity=".85"/>
+          {[0,1,2,3,4,5,6].map(i => <circle key={i} cx="80" cy={29+i*7} r="2.6" fill="#111" opacity=".75"/>)}
+          <path d="M74 72h12l-6 22z" opacity=".7"/>
+        </g>
+      );
+    case 'oboe':
+      return (
+        <g fill={F}>
+          <path d="M77 12h6l5 60-8 22-8-22z" opacity=".94"/>
+          <path d="M80 12l-2-9h4z" opacity=".8"/>
+          {[0,1,2,3,4,5].map(i => <circle key={i} cx="80" cy={31+i*7} r="2.3" fill="#111" opacity=".75"/>)}
+          <path d="M72 72h16" stroke={F} strokeWidth="3" opacity=".6"/>
+        </g>
+      );
+    case 'bassoon':
+      return (
+        <g fill={F}>
+          <path d="M48 18h12v58c0 10 8 14 15 7V28h12v58c-13 12-39 5-39-12z" opacity=".95"/>
+          <path d="M82 28l28-17 5 7-28 17" stroke={F} strokeWidth="6" fill="none"/>
+          {[0,1,2,3,4].map(i => <circle key={i} cx="54" cy={35+i*9} r="2.5" fill="#111" opacity=".7"/>)}
+        </g>
+      );
+    case 'mizmar':
+      return (
+        <g fill={F}>
+          <path d="M77 12h7v49l19 22-7 9-26-26V12z" opacity=".94"/>
+          <path d="M77 12l-5-7h17l-5 7" opacity=".8"/>
+          {[0,1,2,3,4].map(i => <circle key={i} cx="80" cy={28+i*8} r="2.6" fill="#111" opacity=".7"/>)}
+        </g>
+      );
+    case 'harmonium':
+      return (
+        <g fill={F}>
+          <rect x="18" y="36" width="124" height="48" rx="5" opacity=".95"/>
+          <rect x="35" y="17" width="90" height="20" rx="3" opacity=".78"/>
+          <rect x="28" y="47" width="104" height="7" rx="2" opacity=".45"/>
+          {[0,1,2,3,4,5,6,7,8,9,10,11].map(i => <rect key={i} x={30+i*8.5} y="58" width="6.5" height="18" rx="1" opacity=".95"/>)}
+          <path d="M24 84h112" stroke={F} strokeWidth="3" opacity=".5"/>
+        </g>
+      );
+    case 'tabla':
+      return (
+        <g fill={F}>
+          <path d="M30 30q50-22 100 0l-8 43q-42 22-84 0z" opacity=".94"/>
+          <ellipse cx="80" cy="30" rx="50" ry="13" opacity=".9"/>
+          <ellipse cx="80" cy="30" rx="17" ry="6" fill="#111" opacity=".55"/>
+          <path d="M44 74l-7 13m79-13 7 13" stroke={F} strokeWidth="4"/>
+        </g>
+      );
+    case 'darbuka':
+      return (
+        <g fill={F}>
+          <path d="M38 20q42-15 84 0l-9 28q-5 13-14 17l-3 22H64l-3-22q-9-4-14-17z" opacity=".95"/>
+          <ellipse cx="80" cy="20" rx="42" ry="12" opacity=".9"/>
+          <ellipse cx="80" cy="20" rx="14" ry="4" fill="#111" opacity=".45"/>
+          <path d="M58 46h44M65 57h30" stroke={F} strokeWidth="2" opacity=".4"/>
+        </g>
+      );
+    case 'daf':
+      return (
+        <g fill={F}>
+          <circle cx="80" cy="50" r="37" fill="none" stroke={F} strokeWidth="12"/>
+          <circle cx="80" cy="50" r="27" fill="none" stroke={F} strokeWidth="2" opacity=".5"/>
+          {[0,1,2,3,4,5,6,7].map(i => <circle key={i} cx={80+Math.cos(i*Math.PI/4)*37} cy={50+Math.sin(i*Math.PI/4)*37} r="3.5" opacity=".9"/>)}
+        </g>
+      );
+    case 'riq':
+      return (
+        <g fill={F}>
+          <circle cx="80" cy="50" r="34" fill="none" stroke={F} strokeWidth="8"/>
+          {[0,1,2,3,4].map(i => <g key={i} transform={`translate(${24+i*14},0)`}><ellipse cx="0" cy="50" rx="4" ry="12" opacity=".9"/><ellipse cx="7" cy="50" rx="4" ry="12" opacity=".55"/></g>)}
+          <circle cx="80" cy="50" r="24" fill="none" stroke={F} strokeWidth="1.5" opacity=".5"/>
+        </g>
+      );
+    case 'xylophone':
+      return (
+        <g fill={F}>
+          {[0,1,2,3,4,5,6,7].map(i => <rect key={i} x={18+i*16} y={26+(i%2)*5} width="13" height={36-i*1.2} rx="2" opacity=".95"/>)}
+          <path d="M20 72l112 0M32 72l-8 16m88-16 8 16" stroke={F} strokeWidth="3" opacity=".65"/>
+          <path d="M22 18l104 0" stroke={F} strokeWidth="2" opacity=".4"/>
+        </g>
+      );
+    case 'marimba':
+      return (
+        <g fill={F}>
+          {[0,1,2,3,4,5,6,7].map(i => <rect key={i} x={18+i*16} y={22+(i%2)*4} width="13" height={38-i*1.1} rx="2" opacity=".95"/>)}
+          {[0,1,2,3,4,5,6].map(i => <path key={i} d={`M${28+i*15} 65l-4 19h10l-2-19z`} opacity=".65"/>)}
+          <path d="M16 64h128" stroke={F} strokeWidth="3"/>
+        </g>
+      );
+    case 'vibraphone':
+      return (
+        <g fill={F}>
+          {[0,1,2,3,4,5,6,7].map(i => <rect key={i} x={18+i*16} y={23+(i%2)*3} width="13" height="34" rx="2" opacity=".95"/>)}
+          {[0,1,2,3,4,5,6,7].map(i => <path key={i} d={`M${24+i*16} 60v19`} stroke={F} strokeWidth="3" opacity=".75"/>)}
+          <path d="M16 81h128" stroke={F} strokeWidth="4"/>
+          {[0,1,2,3,4,5,6].map(i => <ellipse key={i} cx={30+i*16} cy="69" rx="5" ry="3" opacity=".6"/>)}
+        </g>
+      );
+    case 'glockenspiel':
+      return (
+        <g fill={F}>
+          {[0,1,2,3,4,5,6,7].map(i => <rect key={i} x={22+i*15} y={28+(i%2)*3} width="10" height={28-i*.8} rx="1" opacity=".95"/>)}
+          <path d="M16 62h128M28 62v18m104-18v18" stroke={F} strokeWidth="3" opacity=".75"/>
+          <path d="M42 17l8 8m60-8-8 8" stroke={F} strokeWidth="3" strokeLinecap="round"/>
+        </g>
+      );
+    case '808-sub':
+      return (
+        <g fill={F}>
+          <path d="M24 50q0-28 28-28h56q28 0 28 28t-28 28H52Q24 78 24 50z" opacity=".95"/>
+          <circle cx="58" cy="50" r="19" fill="none" stroke={F} strokeWidth="5"/>
+          <circle cx="58" cy="50" r="7" opacity=".75"/>
+          <path d="M91 36h28m-28 10h28m-28 10h20" stroke={F} strokeWidth="4" opacity=".7"/>
+        </g>
+      );
+    case 'sub-bass':
+      return (
+        <g fill={F}>
+          <path d="M24 32h112v42H24z" rx="5" opacity=".92"/>
+          <circle cx="54" cy="53" r="16" opacity=".25"/>
+          <circle cx="54" cy="53" r="10" fill="none" stroke={F} strokeWidth="4"/>
+          <path d="M84 40v26m9-26v26m9-26v26m9-26v26" stroke={F} strokeWidth="3" opacity=".65"/>
+        </g>
+      );
+    case 'bass':
+      return (
+        <g fill={F}>
+          <path d="M46 32q-12 8-9 24l9 22q8 10 19 2l10-10 13 10q12 8 20-3l7-19q5-14-7-25-11-9-22 0l-11 9-11-9q-9-8-18-1z" opacity=".94"/>
+          <path d="M72 40L112 7l8 7-35 38" opacity=".9"/>
+          <path d="M75 46L90 73M79 42L94 69M83 38L98 65" stroke={F} strokeWidth="1.4" opacity=".55"/>
+        </g>
+      );
+    case 'analog-lead':
+      return synthPanel('lead');
+    case 'super-saw':
+      return synthPanel('saw');
+    case 'pluck':
+      return synthPanel('pluck');
+    case 'warm-pad':
+      return synthPanel('warm');
+    case 'velvet-pad':
+      return synthPanel('velvet');
+    case 'fm-bell':
+      return synthPanel('bell');
+    case 'arp':
+      return synthPanel('arp');
+    case 'theremin':
+      return (
+        <g fill={F}>
+          <rect x="28" y="72" width="104" height="9" rx="3" opacity=".9"/>
+          <path d="M46 72V20q0-8 8-8h10v60M104 72V18" stroke={F} strokeWidth="5" fill="none"/>
+          <path d="M100 18h18" stroke={F} strokeWidth="4" strokeLinecap="round"/>
+          <circle cx="60" cy="33" r="4" opacity=".7"/>
+        </g>
+      );
+    case 'choir':
+      return (
+        <g fill={F}>
+          {[0,1,2].map(i => <g key={i} transform={`translate(${i*28},0)`}><circle cx="48" cy="32" r="10" opacity=".9"/><path d="M32 82q2-28 16-28t16 28z" opacity=".8"/></g>)}
+          <path d="M24 88h112" stroke={F} strokeWidth="3" opacity=".5"/>
+        </g>
+      );
+    case 'trumpet':
+      return brassHorn(false);
+    case 'trombone':
+      return brassHorn(true);
+
     case 'grand-piano':
       return (
         <g fill={F}>
@@ -429,6 +659,28 @@ function draw(id: string): React.ReactNode {
         </g>
       );
   }
+}
+
+
+function synthPanel(kind: 'lead' | 'saw' | 'pluck' | 'warm' | 'velvet' | 'bell' | 'arp') {
+  const accentShapes: Record<string, React.ReactNode> = {
+    lead: <path d="M25 52h18l8-18 10 34 10-22 9 12h55" fill="none" stroke={F} strokeWidth="4" strokeLinejoin="round"/>,
+    saw: <path d="M24 60l12-28 12 28 12-28 12 28 12-28 12 28 12-28 12 28" fill="none" stroke={F} strokeWidth="3"/>,
+    pluck: <path d="M80 18l10 25 26 7-26 7-10 25-10-25-26-7 26-7z" opacity=".75"/>,
+    warm: <path d="M22 60q14-36 29 0t29 0 29 0 29 0" fill="none" stroke={F} strokeWidth="5"/>,
+    velvet: <path d="M24 60q18-24 36 0t36 0 40 0" fill="none" stroke={F} strokeWidth="8" opacity=".6"/>,
+    bell: <path d="M80 18q-24 24-24 48h48q0-24-24-48zm-34 52h68" fill="none" stroke={F} strokeWidth="4"/>,
+    arp: <path d="M24 72V46h12V72h12V34h12V72h12V24h12V72h12V38h12V72h12V50h12V72" fill="none" stroke={F} strokeWidth="4"/>
+  };
+  return (
+    <g fill={F}>
+      <rect x="18" y="22" width="124" height="58" rx="8" opacity=".28"/>
+      <rect x="24" y="28" width="112" height="46" rx="5" fill="none" stroke={F} strokeWidth="2" opacity=".75"/>
+      {accentShapes[kind]}
+      <circle cx="34" cy="87" r="3" opacity=".65"/><circle cx="46" cy="87" r="3" opacity=".4"/>
+      <circle cx="58" cy="87" r="3" opacity=".25"/>
+    </g>
+  );
 }
 
 function violinLike(scale = 1, tall = false) {
