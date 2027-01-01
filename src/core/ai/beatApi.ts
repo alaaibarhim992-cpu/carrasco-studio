@@ -1,6 +1,5 @@
 import { applyMoodToNotes, getMood, isBeatMood } from './beatMoods';
 import { applyQuarterTones } from './quarterTones';
-import { clampMidiToInstrumentRange } from '../instruments/registry';
 import {
   clampMidiToInstrumentRange,
   INSTRUMENT_REGISTRY,
