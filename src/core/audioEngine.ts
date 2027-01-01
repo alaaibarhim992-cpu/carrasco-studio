@@ -1,4 +1,4 @@
-import { renderScheduled, type TimedEvent } from './offlineScheduler';
+import { renderInSegments, renderScheduled, type SegmentEvent, type TimedEvent } from './offlineScheduler';
 import {
   applyMidSideWidth,
   computeFormantShiftFreqs,
@@ -5072,22 +5072,23 @@ export class CarrascoAudioEngine {
       const trackClips = project.clips.filter((c) => c.trackId === track.id && c.type !== 'automation');
       if (trackClips.length === 0) continue;
 
-      const dryOff = new OfflineAudioContext(2, lengthSamples, sampleRate);
       const trackInstParams = resolveEffectiveSynthParams(project, track);
-      let dryInstWet: AudioNode | undefined;
-      if (trackInstParams.reverbSend && trackInstParams.reverbSend > 0.001) {
-        const revIn = dryOff.createGain();
-        const revConv = dryOff.createConvolver();
-        revConv.buffer = createImpulseResponse(dryOff, Math.max(1.2, project.sendReverbDecay), 6800);
-        const revRet = dryOff.createGain();
+      const createWet = (ctx: OfflineAudioContext): AudioNode | undefined => {
+        if (!trackInstParams.reverbSend || trackInstParams.reverbSend <= 0.001) return undefined;
+        const revIn = ctx.createGain();
+        const revConv = ctx.createConvolver();
+        revConv.buffer = createImpulseResponse(ctx, Math.max(1.2, project.sendReverbDecay), 6800);
+        const revRet = ctx.createGain();
         revRet.gain.value = 1.0;
         revIn.connect(revConv);
         revConv.connect(revRet);
-        revRet.connect(dryOff.destination);
-        dryInstWet = revIn;
-      }
+        revRet.connect(ctx.destination);
+        return revIn;
+      };
 
-      const events: TimedEvent[] = [];
+      const events: SegmentEvent[] = [];
+      const clipEvents: TimedEvent[] = [];
+      const dryOff = new OfflineAudioContext(2, lengthSamples, sampleRate);
       for (const clip of trackClips) {
         if (clip.startBeat >= maxBeat) continue;
         if (clip.type === 'midi' && clip.notes) {
@@ -5096,17 +5097,17 @@ export class CarrascoAudioEngine {
             if (when >= totalDurationSec) continue;
             events.push({
               when: when,
-              play: () =>
+              play: (ctx, wet, offset) =>
                 triggerInstrumentNote(
-                  dryOff,
-                  dryOff.destination,
+                  ctx,
+                  ctx.destination,
                   track.instrument,
                   note.pitch,
                   note.velocity,
-                  when,
+                  when - offset,
                   note.durationBeats * secPerBeat,
                   trackInstParams,
-                  dryInstWet
+                  wet
                 ),
             });
           }
@@ -5134,15 +5135,15 @@ export class CarrascoAudioEngine {
               if (cell.flam) {
                 events.push({
                   when: when + 0.016,
-                  play: () =>
+                  play: (ctx, wet, offset) =>
                     triggerDrumHit(
-                      dryOff,
-                      dryOff.destination,
+                      ctx,
+                      ctx.destination,
                       lane.sampleType,
                       cell.velocity * lane.volume * 0.62,
                       lane.pitch + cell.pitchOffset,
                       lane.pan + cell.panOffset,
-                      when + 0.016,
+                      when + 0.016 - offset,
                       customBuf,
                       undefined,
                       laneVoice
@@ -5153,15 +5154,15 @@ export class CarrascoAudioEngine {
                 const ramp = roll > 1 ? 0.78 + 0.22 * (r / (roll - 1)) : 1;
                 events.push({
                   when: when + r * subStepDur,
-                  play: () =>
+                  play: (ctx, wet, offset) =>
                     triggerDrumHit(
-                      dryOff,
-                      dryOff.destination,
+                      ctx,
+                      ctx.destination,
                       lane.sampleType,
                       cell.velocity * lane.volume * ramp,
                       lane.pitch + cell.pitchOffset,
                       lane.pan + cell.panOffset,
-                      when + r * subStepDur,
+                      when + r * subStepDur - offset,
                       customBuf,
                       undefined,
                       laneVoice
@@ -5170,15 +5171,15 @@ export class CarrascoAudioEngine {
                 for (const iv of cell.chord ?? []) {
                   events.push({
                     when: when + r * subStepDur,
-                    play: () =>
+                    play: (ctx, wet, offset) =>
                       triggerDrumHit(
-                        dryOff,
-                        dryOff.destination,
+                        ctx,
+                        ctx.destination,
                         lane.sampleType,
                         cell.velocity * lane.volume * ramp,
                         lane.pitch + cell.pitchOffset + iv,
                         lane.pan + cell.panOffset,
-                        when + r * subStepDur,
+                        when + r * subStepDur - offset,
                         customBuf,
                         undefined,
                         laneVoice
@@ -5198,7 +5199,7 @@ export class CarrascoAudioEngine {
                 (buf.duration - offsetSec) / clipSpeed(clip)
               );
               if (durSec > 0.005) {
-                events.push({
+                clipEvents.push({
                   when: clip.startBeat * secPerBeat,
                   play: () => {
                     const src = dryOff.createBufferSource();
@@ -5221,10 +5222,19 @@ export class CarrascoAudioEngine {
         }
       }
 
-      const dryRendered = await renderScheduled(dryOff, events);
-      const dryL = new Float32Array(dryRendered.getChannelData(0));
-      const dryR =
-        dryRendered.numberOfChannels > 1 ? new Float32Array(dryRendered.getChannelData(1)) : new Float32Array(dryL);
+      let dryL: Float32Array;
+      let dryR: Float32Array;
+      if (clipEvents.length === 0) {
+        ({ left: dryL, right: dryR } = await renderInSegments(lengthSamples, sampleRate, events, createWet));
+      } else {
+        const wet = createWet(dryOff);
+        const dryRendered = await renderScheduled(dryOff, [
+          ...clipEvents,
+          ...events.map((ev) => ({ when: ev.when, play: () => ev.play(dryOff, wet, 0) })),
+        ]);
+        dryL = new Float32Array(dryRendered.getChannelData(0));
+        dryR = new Float32Array(dryRendered.getChannelData(1));
+      }
 
       const processed = await processTrackBufferThroughEffectsOffline(
         dryL,
