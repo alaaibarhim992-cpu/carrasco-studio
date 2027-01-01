@@ -60,6 +60,32 @@ function makeEmptyStep(): StepCell {
   };
 }
 
+/** Accent color per drum type — gives each lane a distinct “hardware pad” identity. */
+function laneAccent(sampleType: string): string {
+  switch (sampleType) {
+    case 'kick':
+      return '#f97316'; // orange
+    case 'snare':
+      return '#fb7185'; // rose
+    case 'clap':
+      return '#f472b6'; // pink
+    case 'hihat':
+      return '#38bdf8'; // sky
+    case 'openhat':
+      return '#22d3ee'; // cyan
+    case 'tom':
+      return '#a78bfa'; // violet
+    case 'rim':
+      return '#fbbf24'; // amber
+    case 'crash':
+      return '#34d399'; // emerald
+    case 'custom':
+      return '#60a5fa'; // blue
+    default:
+      return '#f97316';
+  }
+}
+
 export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
   project,
   currentBeat = 0,
@@ -383,11 +409,15 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
           <p className="text-xs text-[var(--studio-text-muted)]">WAV, MP3, OGG, M4A, FLAC</p>
         </div>
       )}
-      {/* Top Toolbar */}
+      {/* Top Toolbar — hardware-console strip */}
       <div
-        className={`shrink-0 border-b border-[var(--studio-border)] bg-[var(--studio-surface)] ${
-          viewport.isCompactLandscape ? 'px-2.5 py-1 space-y-1.5' : 'px-3 py-2 space-y-2'
+        className={`shrink-0 border-b border-white/5 ${
+          viewport.isCompactLandscape ? 'px-2.5 py-1.5 space-y-1.5' : 'px-3 py-2.5 space-y-2'
         }`}
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(28,24,40,0.98) 0%, rgba(14,12,22,0.98) 100%)',
+        }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -678,27 +708,37 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
         )}
       </div>
 
-      {/* Step Grid */}
+      {/* Step Grid — MPC / hardware sequencer look */}
       <div
         className={`flex-1 min-h-0 overflow-auto studio-scroll ${
-          viewport.isCompactLandscape ? 'p-2 space-y-1.5' : 'p-3 space-y-2'
+          viewport.isCompactLandscape ? 'p-2 space-y-2' : 'p-3 space-y-2.5'
         }`}
+        style={{
+          background:
+            'radial-gradient(120% 80% at 50% -10%, rgba(249,115,22,0.06) 0%, transparent 55%), var(--studio-deep-bg)',
+        }}
       >
         {pattern.lanes.map((lane) => {
           const isLaneSelected = lane.id === selectedLane?.id;
+          const accent = laneAccent(lane.sampleType);
           return (
             <div
               key={lane.id}
-              className={`rounded-xl border studio-hw-card ${
-                viewport.isCompactLandscape ? 'p-1.5 gap-2' : 'p-2.5 gap-3'
-              } flex flex-col md:flex-row md:items-center transition-colors ${
-                isLaneSelected
-                  ? 'border-[var(--studio-accent-border)] bg-[var(--studio-elevated)]'
-                  : 'border-[var(--studio-border)] bg-[var(--studio-surface)]'
-              }`}
+              className={`rounded-2xl border ${
+                viewport.isCompactLandscape ? 'p-1.5 gap-2' : 'p-2 gap-2.5'
+              } flex flex-col md:flex-row md:items-center transition-all ${
+                isLaneSelected ? 'shadow-lg' : 'shadow-sm'
+              } ${lane.mute ? 'opacity-55' : ''}`}
+              style={{
+                background: isLaneSelected
+                  ? `linear-gradient(135deg, ${accent}14 0%, rgba(18,16,28,0.95) 42%, rgba(12,10,20,0.98) 100%)`
+                  : 'linear-gradient(180deg, rgba(24,22,34,0.95) 0%, rgba(14,12,20,0.98) 100%)',
+                borderColor: isLaneSelected ? `${accent}66` : 'rgba(255,255,255,0.06)',
+                boxShadow: isLaneSelected ? `0 0 0 1px ${accent}33, 0 8px 28px ${accent}14` : undefined,
+              }}
             >
               {/* Drum Pad & Channel Controls */}
-              <div className="flex items-center justify-between gap-1.5 md:w-48 lg:w-60 shrink-0">
+              <div className="flex items-center justify-between gap-1.5 md:w-52 lg:w-64 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -715,12 +755,32 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
                       );
                     }
                   }}
-                  className={`flex items-center gap-2 px-2.5 rounded-lg bg-[var(--studio-well-bg)] border border-[var(--studio-border)] hover:bg-[var(--studio-violet-tint)] active:scale-[0.98] transition text-left min-w-0 flex-1 ${
-                    viewport.isCompactLandscape ? 'py-1.5 min-h-[36px]' : 'py-2 min-h-[44px]'
+                  className={`flex items-center gap-2.5 px-2.5 rounded-xl border active:scale-[0.98] transition text-left min-w-0 flex-1 ${
+                    viewport.isCompactLandscape ? 'py-1.5 min-h-[40px]' : 'py-2 min-h-[48px]'
                   }`}
+                  style={{
+                    background: `linear-gradient(145deg, ${accent}28 0%, rgba(0,0,0,0.35) 100%)`,
+                    borderColor: `${accent}55`,
+                    boxShadow: `inset 0 1px 0 ${accent}44, 0 4px 14px ${accent}18`,
+                  }}
                 >
-                  <Drum className="w-4 h-4 text-[var(--studio-violet-light)] shrink-0" />
-                  <span className="text-xs font-semibold text-[var(--studio-text-strong)] truncate">{lane.name}</span>
+                  <span
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    style={{
+                      background: `linear-gradient(160deg, ${accent} 0%, ${accent}99 100%)`,
+                      boxShadow: `0 0 12px ${accent}66`,
+                    }}
+                  >
+                    <Drum className="w-4 h-4 text-black/80" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-white truncate leading-tight">
+                      {lane.name}
+                    </span>
+                    <span className="block text-[9px] uppercase tracking-wider text-white/45 truncate">
+                      {lane.sampleType}
+                    </span>
+                  </span>
                 </button>
 
                 <button
@@ -733,7 +793,7 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
                   aria-label={`Load sample into ${lane.name}`}
                   className={`${
                     viewport.isCompactLandscape ? 'w-8 h-8' : 'w-9 h-9'
-                  } rounded-lg bg-[var(--studio-well-bg)] border border-[var(--studio-border)] hover:bg-[var(--studio-secondary-tint)] text-[var(--studio-blue-text)] flex items-center justify-center shrink-0`}
+                  } rounded-xl bg-black/30 border border-white/10 hover:border-white/25 text-sky-300 flex items-center justify-center shrink-0`}
                 >
                   <Upload className="w-3.5 h-3.5" />
                 </button>
@@ -744,24 +804,26 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
                   aria-label={`Mute ${lane.name}`}
                   className={`${
                     viewport.isCompactLandscape ? 'w-8 h-8' : 'w-9 h-9'
-                  } rounded-lg flex items-center justify-center shrink-0 border ${
+                  } rounded-xl flex items-center justify-center shrink-0 border ${
                     lane.mute
-                      ? 'bg-[var(--studio-meter-warn)] border-[var(--studio-meter-warn)] text-[var(--studio-teal-contrast)]'
-                      : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]'
+                      ? 'bg-rose-500 border-rose-400 text-white shadow-md shadow-rose-500/30'
+                      : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
                   }`}
                 >
                   {lane.mute ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                 </button>
               </div>
 
-              {/* 16/32/64 Step Pads (Supports Swipe-to-Draw across cells) */}
+              {/* Step Pads — grouped by bars of 4, velocity as fill height */}
               <div className="grid grid-cols-8 md:grid-cols-16 gap-1 flex-1 select-none">
                 {lane.steps.slice(0, pattern.stepsCount).map((cell, idx) => {
+                  const isBarStart = idx % 4 === 0;
                   const isBeatGroup = Math.floor(idx / 4) % 2 === 0;
                   const isPlayhead = activeStepIndex === idx;
                   const isFocusedCell = isLaneSelected && selectedStepIdx === idx;
                   const prob = cell.probability ?? 100;
                   const roll = cell.rollCount ?? 1;
+                  const velPct = Math.max(18, Math.round((cell.velocity / 127) * 100));
 
                   return (
                     <button
@@ -772,31 +834,58 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
                       aria-label={`${lane.name} step ${idx + 1}`}
                       aria-pressed={cell.active}
                       className={`${
-                        viewport.isCompactLandscape ? 'h-9' : 'h-11'
-                      } rounded-md relative flex flex-col items-center justify-between py-0.5 transition-colors border touch-none ${
-                        cell.active
-                          ? isBeatGroup
-                            ? 'bg-[var(--studio-accent)] border-[var(--studio-accent-ring)] text-[var(--studio-accent-contrast)]'
-                            : 'bg-[var(--studio-secondary)] border-[var(--studio-secondary-hover)] text-[var(--studio-accent-contrast)]'
-                          : isBeatGroup
-                          ? 'bg-[var(--studio-elevated)] border-[var(--studio-border)] text-[var(--studio-text-secondary)] hover:border-[var(--studio-text-muted)]'
-                          : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-muted)] hover:border-[var(--studio-text-muted)]'
-                      } ${isPlayhead ? 'ring-2 ring-[var(--studio-teal)]' : ''} ${
-                        isFocusedCell ? 'outline outline-1 outline-[var(--studio-violet)]' : ''
+                        viewport.isCompactLandscape ? 'h-10' : 'h-12'
+                      } rounded-lg relative overflow-hidden flex flex-col items-center justify-end touch-none transition-transform active:scale-[0.96] ${
+                        isBarStart ? 'ml-0.5' : ''
                       }`}
+                      style={{
+                        background: cell.active
+                          ? `linear-gradient(180deg, ${accent}cc 0%, ${accent} 100%)`
+                          : isBeatGroup
+                          ? 'linear-gradient(180deg, rgba(40,36,54,0.95) 0%, rgba(22,20,32,0.98) 100%)'
+                          : 'linear-gradient(180deg, rgba(28,26,38,0.9) 0%, rgba(16,14,24,0.95) 100%)',
+                        border: cell.active
+                          ? `1px solid ${accent}`
+                          : isBarStart
+                          ? '1px solid rgba(255,255,255,0.12)'
+                          : '1px solid rgba(255,255,255,0.05)',
+                        boxShadow: isPlayhead
+                          ? `0 0 0 2px #2dd4bf, 0 0 16px ${accent}88, inset 0 0 12px ${accent}55`
+                          : cell.active
+                          ? `0 2px 10px ${accent}44, inset 0 1px 0 rgba(255,255,255,0.25)`
+                          : isFocusedCell
+                          ? `0 0 0 1.5px ${accent}aa`
+                          : 'inset 0 1px 0 rgba(255,255,255,0.04)',
+                      }}
                     >
-                      <div className="flex items-center justify-center gap-0.5 text-[8px] font-mono leading-none">
-                        {cell.active && roll > 1 && <span className="text-amber-200">x{roll}</span>}
-                        {cell.active && cell.flam && <span className="text-[var(--studio-teal-text)]">FL</span>}
-                        {cell.active && prob < 100 && <span className="text-rose-200">{prob}%</span>}
-                      </div>
-                      <span className="text-[9px] font-mono opacity-80">{idx + 1}</span>
+                      {/* velocity fill for inactive visual weight when active */}
                       {cell.active && (
                         <span
-                          className="w-4/5 h-1 rounded-full bg-[var(--studio-teal)]"
-                          style={{ opacity: Math.max(0.35, cell.velocity / 127) }}
+                          className="absolute inset-x-0 bottom-0 pointer-events-none"
+                          style={{
+                            height: `${velPct}%`,
+                            background: `linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.25) 100%)`,
+                          }}
                         />
                       )}
+                      <div className="absolute top-0.5 inset-x-0 flex items-center justify-center gap-0.5 text-[7px] font-bold leading-none z-[1]">
+                        {cell.active && roll > 1 && (
+                          <span className="text-black/70 bg-white/30 rounded px-0.5">x{roll}</span>
+                        )}
+                        {cell.active && cell.flam && (
+                          <span className="text-black/70 bg-cyan-200/40 rounded px-0.5">FL</span>
+                        )}
+                        {cell.active && prob < 100 && (
+                          <span className="text-black/70 bg-rose-200/40 rounded px-0.5">{prob}</span>
+                        )}
+                      </div>
+                      <span
+                        className={`relative z-[1] text-[9px] font-mono font-semibold pb-0.5 ${
+                          cell.active ? 'text-black/75' : 'text-white/35'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
                     </button>
                   );
                 })}
@@ -806,17 +895,28 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
         })}
       </div>
 
-      {/* Selected Step Inspector: Velocity, Pitch, Pan, Probability, Flam, Roll */}
+      {/* Selected Step Inspector */}
       {selectedLane && selectedCell && (
         <div
-          className={`shrink-0 border-t border-[var(--studio-border)] bg-[var(--studio-surface)] flex flex-wrap items-center justify-between ${
-            viewport.isCompactLandscape ? 'px-2.5 py-1 gap-2' : 'px-3 py-2 gap-2.5'
+          className={`shrink-0 border-t border-white/8 flex flex-wrap items-center justify-between ${
+            viewport.isCompactLandscape ? 'px-2.5 py-1.5 gap-2' : 'px-3 py-2.5 gap-2.5'
           }`}
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(28,24,40,0.98) 0%, rgba(12,10,18,0.99) 100%)',
+            boxShadow: `inset 0 1px 0 ${laneAccent(selectedLane.sampleType)}33`,
+          }}
         >
-          <div className="text-xs text-[var(--studio-text-secondary)] font-medium">
-            <span className="text-[var(--studio-text-strong)] font-semibold">{selectedLane.name}</span>
-            <span className="mx-1.5 text-[var(--studio-text-muted)]">·</span>
-            <span className="font-mono text-[var(--studio-teal-text)]">Step {selectedStepIdx + 1}</span>
+          <div className="text-xs text-white/55 font-medium flex items-center gap-2">
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ background: laneAccent(selectedLane.sampleType), boxShadow: `0 0 8px ${laneAccent(selectedLane.sampleType)}` }}
+            />
+            <span className="text-white font-bold">{selectedLane.name}</span>
+            <span className="text-white/25">·</span>
+            <span className="font-mono" style={{ color: laneAccent(selectedLane.sampleType) }}>
+              Step {selectedStepIdx + 1}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
