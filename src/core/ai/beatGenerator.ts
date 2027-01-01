@@ -1,3 +1,5 @@
+import { applyQuarterTones } from './quarterTones';
+import { applyMoodToNotes, getMood } from './beatMoods';
 import { clampMidiToInstrumentRange, DRUM_SAMPLER_PADS } from '../instruments/registry';
 import { NOTE_NAMES, ScaleId, SCALES } from '../musicTheory';
 import {
@@ -622,13 +624,17 @@ export function generateBeatArrangement(
   };
 
   const patternName = `${profile.label} · ${describeBeatScaleLabel(normalizedCfg.keyRoot, normalizedCfg.scaleId)}`;
+  const mood = getMood(normalizedCfg.mood);
+  const energy = Math.max(10, Math.min(100, (normalizedCfg.energy ?? 70) + mood.energy));
+  const moodCfg: BeatGenConfig = { ...normalizedCfg, energy };
+
   const pattern =
     locked.drums && prev
       ? prev.pattern
-      : generateGrammarDrumPattern(patternName, normalizedCfg, profile, seed);
+      : generateGrammarDrumPattern(patternName, moodCfg, profile, seed);
 
   const density =
-    normalizedCfg.energy >= 78 ? 'dense' : normalizedCfg.energy <= 48 ? 'sparse' : 'medium';
+    energy >= 78 ? 'dense' : energy <= 48 ? 'sparse' : 'medium';
 
   const chordResult =
     locked.chords && prev
@@ -680,18 +686,32 @@ export function generateBeatArrangement(
     locked.arpeggio && prev
       ? prev.tracks.arpeggioNotes
       : normalizedCfg.layers.arpeggio
-      ? generateArpeggio(normalizedCfg, instruments.arp, seed)
+      ? generateArpeggio(moodCfg, instruments.arp, seed)
       : [];
+
+  // Locked parts stay exactly as they were.
+  const total = bars * 4;
+  const chordNotes = locked.chords && prev ? chordResult.notes : applyMoodToNotes(chordResult.notes, mood, total);
+  const shape = (notes: MidiNote[], isLocked: boolean | undefined, instrument?: CanonicalInstrumentId) =>
+    isLocked && prev
+      ? notes
+      : applyMoodToNotes(notes, mood, total, {
+          lead: Boolean(instrument),
+          clamp: instrument ? (p) => clampMidiToInstrumentRange(instrument, p) : undefined,
+        });
+
+  const tune = (notes: MidiNote[], isLocked: boolean | undefined) =>
+    isLocked && prev ? notes : applyQuarterTones(notes, normalizedCfg.keyRoot, normalizedCfg.scaleId);
 
   return {
     config: normalizedCfg,
     pattern,
     tracks: {
-      bassNotes,
-      melodyNotes,
-      chordNotes: chordResult.notes,
-      counterMelodyNotes,
-      arpeggioNotes,
+      bassNotes: tune(shape(bassNotes, locked.bass), locked.bass),
+      melodyNotes: tune(shape(melodyNotes, locked.melody, instruments.melody), locked.melody),
+      chordNotes: tune(chordNotes, locked.chords),
+      counterMelodyNotes: tune(shape(counterMelodyNotes, locked.counterMelody), locked.counterMelody),
+      arpeggioNotes: tune(shape(arpeggioNotes, locked.arpeggio), locked.arpeggio),
     },
     instruments,
     seed,

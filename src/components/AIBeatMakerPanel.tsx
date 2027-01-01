@@ -1,3 +1,4 @@
+import { MOODS } from '../core/ai/beatMoods';
 import { USE_MY_SOUNDS_KEY } from './MySounds';
 import { parseSongSeconds } from '../core/ai/songArranger';
 import React, { useMemo, useRef, useState } from 'react';
@@ -154,9 +155,8 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
   const palette = useMemo(() => readStudioCanvasPalette(), [studioTheme]);
   const [aiClientSnap, setAiClientSnap] = React.useState(() => getAiClientSnapshot());
   React.useEffect(() => subscribeAiClientState(() => setAiClientSnap(getAiClientSnapshot())), []);
-  const [promptText, setPromptText] = useState(
-    'Old school boom bap with dusty rhodes chords and upright bass at 90 bpm'
-  );
+  // Starts empty: the example sentence is only a hint that disappears on typing.
+  const [promptText, setPromptText] = useState('');
   const [config, setConfig] = useState<BeatGenConfig>({
     genre: 'old-school-boombap',
     bpm: 90,
@@ -281,7 +281,8 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
   const runBeatGeneration = async (keepLockedFromCurrent: boolean, explicitSeed?: number) => {
     if (isGenerating) return;
     const trimmedPrompt = promptText.trim();
-    if (trimmedPrompt.length < 2) {
+    // An empty box is fine: the chosen options describe the beat.
+    if (trimmedPrompt.length === 1) {
       setErrorMsg(
         lang === 'ar'
           ? 'يرجى كتابة وصف للبيت أو المزاج الموسيقي قبل الضغط على التوليد.'
@@ -313,7 +314,7 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
 
     try {
       const next = await requestAiGeneratedBeat({
-        prompt: trimmedPrompt,
+        prompt: trimmedPrompt || `${activeCfg.genre} beat, ${activeCfg.mood}`,
         config: activeCfg,
         lang,
         provider,
@@ -645,8 +646,8 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
                 }}
                 placeholder={
                   lang === 'ar'
-                    ? 'مثال: بيت تراب مصري مظلم بسرعة 138 على مقام الحجاز...'
-                    : 'Dark Egyptian trap with 808 slides & hijaz lead...'
+                    ? 'مثال: Old school boom bap with dusty rhodes chords and upright bass at 90 bpm'
+                    : 'e.g. Old school boom bap with dusty rhodes chords and upright bass at 90 bpm'
                 }
                 className="w-full rounded-lg bg-[var(--studio-well-bg)] border border-[var(--studio-border)] p-2 text-xs text-[var(--studio-text-strong)] placeholder:text-[var(--studio-text-muted)] resize-none focus:outline-none focus:border-[var(--studio-violet)]"
               />
@@ -943,11 +944,11 @@ export const AIBeatMakerPanel: React.FC<AIBeatMakerPanelProps> = React.memo(({
                       }}
                       className="mt-0.5 w-full h-8 rounded bg-[var(--studio-well-bg)] border border-[var(--studio-border)] px-1.5 text-[11px] text-[var(--studio-text-strong)]"
                     >
-                      <option value="dark">Dark</option>
-                      <option value="sad">Sad</option>
-                      <option value="energetic">Energetic</option>
-                      <option value="chill">Chill</option>
-                      <option value="epic">Epic</option>
+                      {MOODS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {lang === 'ar' ? m.labelAr : m.label}
+                        </option>
+                      ))}
                     </select>
                   </label>
 

@@ -1,3 +1,4 @@
+import { MOODS } from './beatMoods';
 import { NOTE_NAMES, ScaleId } from '../musicTheory';
 import { CanonicalInstrumentId } from '../types';
 import { BeatGenConfig, BeatGenre, BeatMood, BeatRhythmStyle } from '../types';
@@ -1182,7 +1183,16 @@ export function parsePromptToBeatSpec(prompt: string, current: BeatGenConfig): P
 
   // Scale / Maqam
   const scaleRules: Array<[RegExp, ScaleId]> = [
+    [wb('hijaz\\s*kar|حجاز\\s*كار'), 'hijaz-kar'],
     [wb('hijaz|حجاز|الحجاز'), 'hijaz'],
+    [wb('saba|صبا|الصبا'), 'saba'],
+    [wb('nawa\\s*athar|نوا\\s*أثر|نوا\\s*اثر'), 'nawa-athar'],
+    [wb('nikriz|نكريز'), 'nikriz'],
+    [wb('melodic\\s*minor|ميلوديك'), 'melodic-minor'],
+    [wb('major\\s*pentatonic|خماسي\\s*ميجور'), 'pentatonic-major'],
+    [wb('blues\\s*scale|سلم\\s*البلوز'), 'blues'],
+    [wb('lydian|ليديان'), 'lydian'],
+    [wb('mixolydian|ميكسوليديان'), 'mixolydian'],
     [wb('bayati|بياتي|البياتي'), 'bayati'],
     [wb('rast|راست|الراست'), 'rast'],
     [wb('kurd|phrygian|كرد|الكرد'), 'phrygian'],
@@ -1214,13 +1224,7 @@ export function parsePromptToBeatSpec(prompt: string, current: BeatGenConfig): P
   }
 
   // Mood
-  const moodRules: Array<[RegExp, BeatMood]> = [
-    [wb('sad|emotional|melancholic|حزين|عاطفي'), 'sad'],
-    [wb('dark|haunting|sinister|evil|مظلم|غامض|داكن'), 'dark'],
-    [wb('energetic|hype|hard|aggressive|club|حماسي|قوي|صاخب'), 'energetic'],
-    [wb('chill|calm|relax|laid[-\\s]?back|smooth|هادي|هادئ|رايق|ناعم'), 'chill'],
-    [wb('epic|cinematic|heroic|ملحمي'), 'epic'],
-  ];
+  const moodRules: Array<[RegExp, BeatMood]> = MOODS.map((m) => [wb(m.words), m.id]);
   for (const [rx, mood] of moodRules) {
     if (rx.test(norm)) {
       next.mood = mood;

@@ -445,8 +445,10 @@ function buildInstrumentVoiceGraph(
   const canonicalId = resolveInstrumentId(instrumentId);
   const def = getInstrumentDefinition(canonicalId);
   const patch = createInstrumentPatch(canonicalId);
-  const clampedMidi = clampMidiToInstrumentRange(canonicalId, midiPitch);
-  const freq = midiToFreq(clampedMidi);
+  // A fraction (e.g. 62.5) is a quarter tone: clamp the whole note, then add the fraction back.
+  const wholeMidi = Math.floor(midiPitch);
+  const clampedMidi = clampMidiToInstrumentRange(canonicalId, wholeMidi);
+  const freq = midiToFreq(clampedMidi + (midiPitch - wholeMidi));
 
   const velNorm = Math.max(0.05, Math.min(1, velocity / 127));
   const velCurve = Math.pow(velNorm, 0.78);

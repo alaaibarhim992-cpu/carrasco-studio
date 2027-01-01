@@ -10,7 +10,16 @@ export type ScaleId =
   | 'hijaz'
   | 'bayati'
   | 'rast'
-  | 'pentatonic-minor';
+  | 'pentatonic-minor'
+  | 'hijaz-kar'
+  | 'saba'
+  | 'nawa-athar'
+  | 'nikriz'
+  | 'melodic-minor'
+  | 'lydian'
+  | 'mixolydian'
+  | 'pentatonic-major'
+  | 'blues';
 
 export type ChordType =
   | 'single'
@@ -41,9 +50,18 @@ export const SCALES: ScaleDef[] = [
   { id: 'dorian', name: 'Dorian', nameAr: 'دوريان', intervals: [0, 2, 3, 5, 7, 9, 10] },
   { id: 'phrygian', name: 'Phrygian / Kurd', nameAr: 'كرد / فريجيان', intervals: [0, 1, 3, 5, 7, 8, 10] },
   { id: 'hijaz', name: 'Hijaz (Maqam)', nameAr: 'مقام حجاز', intervals: [0, 1, 4, 5, 7, 8, 10] },
-  { id: 'bayati', name: 'Bayati (Maqam 12-TET)', nameAr: 'مقام بياتي', intervals: [0, 1, 3, 5, 7, 8, 10] },
-  { id: 'rast', name: 'Rast (Maqam 12-TET)', nameAr: 'مقام راست', intervals: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'bayati', name: 'Bayati (Maqam)', nameAr: 'مقام بياتي', intervals: [0, 1, 3, 5, 7, 8, 10] },
+  { id: 'rast', name: 'Rast (Maqam)', nameAr: 'مقام راست', intervals: [0, 2, 3, 5, 7, 9, 10] },
   { id: 'pentatonic-minor', name: 'Minor Pentatonic', nameAr: 'خماسي مينور', intervals: [0, 3, 5, 7, 10] },
+  { id: 'hijaz-kar', name: 'Hijaz Kar (Maqam)', nameAr: 'مقام حجاز كار', intervals: [0, 1, 4, 5, 7, 8, 11] },
+  { id: 'saba', name: 'Saba (Maqam)', nameAr: 'مقام صبا', intervals: [0, 1, 3, 4, 7, 8, 10] },
+  { id: 'nawa-athar', name: 'Nawa Athar (Maqam)', nameAr: 'مقام نوا أثر', intervals: [0, 2, 3, 6, 7, 8, 11] },
+  { id: 'nikriz', name: 'Nikriz (Maqam)', nameAr: 'مقام نكريز', intervals: [0, 2, 3, 6, 7, 9, 10] },
+  { id: 'melodic-minor', name: 'Melodic Minor', nameAr: 'مينور ميلوديك', intervals: [0, 2, 3, 5, 7, 9, 11] },
+  { id: 'lydian', name: 'Lydian', nameAr: 'ليديان', intervals: [0, 2, 4, 6, 7, 9, 11] },
+  { id: 'mixolydian', name: 'Mixolydian', nameAr: 'ميكسوليديان', intervals: [0, 2, 4, 5, 7, 9, 10] },
+  { id: 'pentatonic-major', name: 'Major Pentatonic', nameAr: 'خماسي ميجور', intervals: [0, 2, 4, 7, 9] },
+  { id: 'blues', name: 'Blues', nameAr: 'بلوز', intervals: [0, 3, 5, 6, 7, 10] },
   { id: 'chromatic', name: 'Chromatic (All Notes)', nameAr: 'كروماتيك', intervals: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
 ];
 

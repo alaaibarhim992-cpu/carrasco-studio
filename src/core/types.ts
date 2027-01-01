@@ -273,6 +273,8 @@ export interface MidiNote {
   startBeat: number;
   durationBeats: number;
   velocity: number;
+  /** Fine pitch above `pitch` in cents; 50 is a quarter tone (maqam notes). */
+  cents?: number;
 }
 
 export interface AutomationPoint {
@@ -584,7 +586,17 @@ export type BeatGenre =
   | 'old-school-boombap' | 'boombap' | '90s-hip-hop' | 'east-coast' | 'west-coast'
   | 'trap' | 'drill' | 'egyptian-trap' | 'mahraganat' | 'shaabi' | 'lofi' | 'house'
   | 'rnb' | 'pop' | 'reggaeton' | 'afrobeat' | 'khaleeji';
-export type BeatMood = 'dark' | 'sad' | 'energetic' | 'chill' | 'epic';
+export type BeatMood =
+  | 'dark'
+  | 'sad'
+  | 'energetic'
+  | 'chill'
+  | 'epic'
+  | 'happy'
+  | 'romantic'
+  | 'mysterious'
+  | 'aggressive'
+  | 'dreamy';
 export type BeatRhythmStyle = 'straight' | 'bounce' | 'syncopated' | 'maqsoum' | 'halftime';
 export type BeatLayerKind = 'drums' | 'bass' | 'melody' | 'chords' | 'counterMelody' | 'arpeggio';
 

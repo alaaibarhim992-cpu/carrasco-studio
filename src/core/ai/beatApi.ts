@@ -1,3 +1,6 @@
+import { applyMoodToNotes, getMood, isBeatMood } from './beatMoods';
+import { applyQuarterTones } from './quarterTones';
+import { clampMidiToInstrumentRange } from '../instruments/registry';
 import {
   clampMidiToInstrumentRange,
   INSTRUMENT_REGISTRY,
@@ -283,7 +286,7 @@ export function validateBeatPayload(
 
   const moodRaw = typeof b.mood === 'string' ? b.mood : requestedConfig.mood;
   const mood: BeatMood =
-    moodRaw === 'dark' || moodRaw === 'sad' || moodRaw === 'energetic' || moodRaw === 'chill' || moodRaw === 'epic'
+    isBeatMood(moodRaw)
       ? moodRaw
       : requestedConfig.mood;
 
@@ -477,6 +480,19 @@ export async function requestAiGeneratedBeat(opts: {
       arp: locked.arpeggio && previousBeat ? previousBeat.instruments.arp : payload.instruments.arp,
     };
 
+    // Give Gemini's notes the same mood shaping and maqam tuning as the local generator.
+    const mood = getMood(enforcedConfig.mood);
+    const totalBeats = enforcedConfig.bars * 4;
+    const finish = (notes: MidiNote[], lead?: string) =>
+      applyQuarterTones(
+        applyMoodToNotes(notes, mood, totalBeats, {
+          lead: Boolean(lead),
+          clamp: lead ? (p) => clampMidiToInstrumentRange(lead, p) : undefined,
+        }),
+        enforcedConfig.keyRoot,
+        enforcedConfig.scaleId
+      );
+
     return {
       config: { ...enforcedConfig, seed: usedSeed },
       pattern,
@@ -485,31 +501,31 @@ export async function requestAiGeneratedBeat(opts: {
           locked.bass && previousBeat
             ? previousBeat.tracks.bassNotes
             : enforcedConfig.layers.bass
-            ? payload.bassNotes
+            ? finish(payload.bassNotes)
             : [],
         melodyNotes:
           locked.melody && previousBeat
             ? previousBeat.tracks.melodyNotes
             : enforcedConfig.layers.melody
-            ? payload.melodyNotes
+            ? finish(payload.melodyNotes, instruments.melody)
             : [],
         chordNotes:
           locked.chords && previousBeat
             ? previousBeat.tracks.chordNotes
             : enforcedConfig.layers.chords
-            ? payload.chordNotes
+            ? finish(payload.chordNotes)
             : [],
         counterMelodyNotes:
           locked.counterMelody && previousBeat
             ? previousBeat.tracks.counterMelodyNotes
             : enforcedConfig.layers.counterMelody
-            ? payload.counterMelodyNotes
+            ? finish(payload.counterMelodyNotes)
             : [],
         arpeggioNotes:
           locked.arpeggio && previousBeat
             ? previousBeat.tracks.arpeggioNotes
             : enforcedConfig.layers.arpeggio
-            ? payload.arpeggioNotes
+            ? finish(payload.arpeggioNotes)
             : [],
       },
       instruments,

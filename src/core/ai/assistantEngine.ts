@@ -1,3 +1,4 @@
+import { isBeatMood } from './beatMoods';
 import {
   clampMidiToInstrumentRange,
   getInstrumentDefinition,
@@ -410,7 +411,7 @@ export function validateAssistPlanPayload(
       ? (p.genre as BeatGenre)
       : 'old-school-boombap';
   const mood: BeatMood =
-    p.mood === 'dark' || p.mood === 'sad' || p.mood === 'energetic' || p.mood === 'chill' || p.mood === 'epic'
+    isBeatMood(p.mood)
       ? p.mood
       : 'dark';
   const bars =

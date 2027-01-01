@@ -1,3 +1,4 @@
+import { MOODS } from '../core/ai/beatMoods';
 import { parseSongSeconds } from '../core/ai/songArranger';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -725,11 +726,11 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = React.memo(({
                             }
                             className="mt-1 w-full h-8 rounded bg-[var(--studio-elevated)] border border-[var(--studio-border)] px-2 text-xs text-[var(--studio-text-strong)]"
                           >
-                            <option value="dark">Dark</option>
-                            <option value="sad">Sad</option>
-                            <option value="energetic">Energetic</option>
-                            <option value="chill">Chill</option>
-                            <option value="epic">Epic</option>
+                            {MOODS.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {lang === 'ar' ? m.labelAr : m.label}
+                              </option>
+                            ))}
                           </select>
                         </label>
                       </>
