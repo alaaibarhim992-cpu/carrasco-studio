@@ -14,3 +14,20 @@ export function applyQuarterTones(notes: MidiNote[], keyRoot: number, scaleId: S
     raised.includes((((n.pitch - keyRoot) % 12) + 12) % 12) ? { ...n, cents: 50 } : n
   );
 }
+
+export const hasQuarterTones = (scaleId: ScaleId): boolean => scaleId in RAISED;
+
+/**
+ * For the piano roll: tunes notes that are new or were moved to another pitch.
+ * Untouched notes keep whatever tuning they already have.
+ */
+export function tuneEditedNotes(
+  before: MidiNote[],
+  after: MidiNote[],
+  keyRoot: number,
+  scaleId: ScaleId
+): MidiNote[] {
+  if (!hasQuarterTones(scaleId)) return after;
+  const oldPitch = new Map(before.map((n) => [n.id, n.pitch]));
+  return after.map((n) => (oldPitch.get(n.id) === n.pitch ? n : applyQuarterTones([n], keyRoot, scaleId)[0]));
+}

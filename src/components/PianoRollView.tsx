@@ -1,3 +1,4 @@
+import { applyQuarterTones, tuneEditedNotes } from '../core/ai/quarterTones';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -135,7 +136,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
   onSelectTrack,
   onSelectClip,
   onUpdateTrack,
-  onUpdateClipNotes,
+  onUpdateClipNotes: saveClipNotes,
   onUpdateClipDuration,
   onCreateMidiClip,
   externalPressedPitches = [],
@@ -369,6 +370,13 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     }
   }, [showVelocityLane, gridWidthPx]);
 
+  const onUpdateClipNotes = (clipId: string, next: MidiNote[]) =>
+    saveClipNotes(clipId, tuneEditedNotes(notes, next, scaleRoot, scaleId));
+
+  // The pitch to audition for a key in the current scale (a fraction is a quarter tone).
+  const heard = (pitch: number) =>
+    pitch + (applyQuarterTones([{ id: '', pitch, startBeat: 0, durationBeats: 1, velocity: 1 }], scaleRoot, scaleId)[0].cents ?? 0) / 100;
+
   const placeNoteBurstAt = (pitch: number, startBeat: number, durBeats: number): MidiNote[] => {
     if (!activeClip || !activeTrack) return [];
     const clampedPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitch));
@@ -386,7 +394,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     ).flat();
     onUpdateClipNotes(activeClip.id, [...notes, ...newNotes]);
     setSelectedNoteIds(new Set(newNotes.map((n) => n.id)));
-    newNotes.forEach((n) => audioEngine.previewNote(activeTrack, n.pitch, n.velocity, 0.25));
+    newNotes.forEach((n) => audioEngine.previewNote(activeTrack, heard(n.pitch), n.velocity, 0.25));
     return newNotes;
   };
 
@@ -416,7 +424,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     const updated = splitMidiNoteAtBeat(notes, note.id, splitPoint, 0.125);
     onUpdateClipNotes(activeClip.id, updated);
     if (activeTrack) {
-      audioEngine.previewNote(activeTrack, note.pitch, note.velocity, 0.18);
+      audioEngine.previewNote(activeTrack, note.pitch + (note.cents ?? 0) / 100, note.velocity, 0.18);
     }
   };
 
@@ -623,7 +631,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
     }
 
     if (mode === 'move' && activeTrack) {
-      audioEngine.previewNote(activeTrack, note.pitch, note.velocity, 0.22);
+      audioEngine.previewNote(activeTrack, note.pitch + (note.cents ?? 0) / 100, note.velocity, 0.22);
     }
 
     try {
@@ -724,7 +732,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
   const handlePlayVerticalKey = (midiPitch: number) => {
     if (!activeTrack) return;
     setPressedKeyPitch(midiPitch);
-    audioEngine.previewNote(activeTrack, midiPitch, 108, 0.3);
+    audioEngine.previewNote(activeTrack, heard(midiPitch), 108, 0.3);
     if (isPlaying && activeClip) {
       const liveBeat = audioEngine.getPlayheadBeat();
       const relBeat = Math.max(
@@ -1036,7 +1044,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
             onRoot={setScaleRoot}
             scale={scaleId}
             onScale={setScaleId}
-            onPreview={(pitch) => activeTrack && audioEngine.previewNote(activeTrack, pitch, 100, 0.25)}
+            onPreview={(pitch) => activeTrack && audioEngine.previewNote(activeTrack, heard(pitch), 100, 0.25)}
             onProgression={writeProgression}
             onClearAll={() => activeClip && onUpdateClipNotes(activeClip.id, [])}
             onClose={() => setAssistOpen(false)}
@@ -1388,7 +1396,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                             );
                           }}
                           style={{
-                            top: `${rowIdx * rowHeight + 2}px`,
+                            top: `${(rowIdx - (note.cents ? 0.5 : 0)) * rowHeight + 2}px`,
                             left: `${note.startBeat * pxPerBeat + 1}px`,
                             width: `${Math.max(18, note.durationBeats * pxPerBeat - 2)}px`,
                             height: `${Math.max(12, rowHeight - 4)}px`,
@@ -1415,7 +1423,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                           />
 
                           <span className="truncate pointer-events-none leading-none">
-                            {midiToNoteName(note.pitch)}
+                            {note.cents ? `${midiToNoteName(note.pitch + 1)}½♭` : midiToNoteName(note.pitch)}
                           </span>
 
                           {note.durationBeats * pxPerBeat >= 64 && (
@@ -1808,7 +1816,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                   <span>
                     {selectedNoteIds.size > 1
                       ? `${selectedNoteIds.size} notes selected`
-                      : `${midiToNoteName(selectedNote.pitch)} · ${selectedNote.startBeat.toFixed(2)}B`}
+                      : `${selectedNote.cents ? `${midiToNoteName(selectedNote.pitch + 1)}½♭` : midiToNoteName(selectedNote.pitch)} · ${selectedNote.startBeat.toFixed(2)}B`}
                   </span>
                   <button
                     type="button"
@@ -1824,6 +1832,33 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                     Delete
                   </button>
                 </div>
+                <button
+                  type="button"
+                  data-testid="piano-quarter-tone"
+                  aria-pressed={Boolean(selectedNote.cents)}
+                  onClick={() => {
+                    const on = !selectedNote.cents;
+                    const ids = selectedNoteIds.size > 1 ? selectedNoteIds : new Set([selectedNote.id]);
+                    onUpdateClipNotes(
+                      activeClip.id,
+                      notes.map(({ cents, ...n }) =>
+                        ids.has(n.id)
+                          ? on ? { ...n, cents: 50 } : n
+                          : cents ? { ...n, cents } : n
+                      )
+                    );
+                    if (activeTrack) {
+                      audioEngine.previewNote(activeTrack, selectedNote.pitch + (on ? 0.5 : 0), selectedNote.velocity, 0.3);
+                    }
+                  }}
+                  className={`w-full min-h-[32px] rounded border text-[11px] font-semibold ${
+                    selectedNote.cents
+                      ? 'bg-[var(--studio-teal)] border-[var(--studio-teal)] text-[var(--studio-teal-contrast)]'
+                      : 'bg-[var(--studio-well-bg)] border-[var(--studio-border)] text-[var(--studio-text-strong)]'
+                  }`}
+                >
+                  ¼ {lang === 'ar' ? 'ربع تون' : 'Quarter tone'}
+                </button>
                 <div className="flex items-center gap-2 text-[11px]">
                   <span className="text-[var(--studio-text-muted)]">Vel</span>
                   <input

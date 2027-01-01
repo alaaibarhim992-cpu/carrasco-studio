@@ -64,8 +64,15 @@ export function encodeMidiFile(
     const endTick = Math.max(startTick + 1, Math.round((n.startBeat + n.durationBeats) * ppqn));
     const pitch = Math.max(0, Math.min(127, Math.round(n.pitch)));
     const vel = Math.max(1, Math.min(127, Math.round(n.velocity)));
-    events.push({ tick: startTick, order: 3, data: [0x90, pitch, vel] });
-    events.push({ tick: endTick, order: 2, data: [0x80, pitch, 0x00] });
+    // Pitch bend affects a whole channel, so quarter-tone notes get their own (channel 2).
+    const ch = n.cents ? 1 : 0;
+    events.push({ tick: startTick, order: 3, data: [0x90 | ch, pitch, vel] });
+    events.push({ tick: endTick, order: 2, data: [0x80 | ch, pitch, 0x00] });
+  }
+
+  if (notes.some((n) => n.cents)) {
+    // +50 cents with the standard bend range of two semitones: 8192 + 2048.
+    events.push({ tick: 0, order: 2, data: [0xe1, 0x00, 0x50] });
   }
 
   events.sort((a, b) => a.tick - b.tick || a.order - b.order);
@@ -132,6 +139,7 @@ export function decodeMidiFile(bytes: Uint8Array): {
     if (tag === 'MTrk') {
       let tick = 0;
       let runningStatus = 0;
+      const bendCents = new Array<number>(16).fill(0);
       const activeNotes = new Map<string, { pitch: number; startTick: number; velocity: number }>();
 
       while (pos < chunkEnd) {
@@ -176,7 +184,9 @@ export function decodeMidiFile(bytes: Uint8Array): {
             const d1 = bytes[pos++] ?? 0;
             const d2 = bytes[pos++] ?? 0;
             const key = `${ch}:${d1}`;
-            if (cmd === 0x90 && d2 > 0) {
+            if (cmd === 0xe0) {
+              bendCents[ch] = Math.round(((((d2 << 7) | d1) - 8192) / 8192) * 200);
+            } else if (cmd === 0x90 && d2 > 0) {
               activeNotes.set(key, { pitch: d1, startTick: tick, velocity: d2 });
             } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
               const open = activeNotes.get(key);
@@ -190,6 +200,7 @@ export function decodeMidiFile(bytes: Uint8Array): {
                   startBeat,
                   durationBeats,
                   velocity: open.velocity,
+                  ...(bendCents[ch] === 50 ? { cents: 50 } : {}),
                 });
               }
             }
