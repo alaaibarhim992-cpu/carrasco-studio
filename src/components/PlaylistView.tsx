@@ -610,6 +610,12 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     origDurationBeats: number;
     origTrackId: string;
   } | null>(null);
+  const pxPerBeatRef = useRef(pxPerBeat);
+  pxPerBeatRef.current = pxPerBeat;
+  const dragListenersRef = useRef<{
+    move: (e: PointerEvent) => void;
+    end: (e: PointerEvent) => void;
+  } | null>(null);
 
   const loopDragRef = useRef<{
     edge: 'start' | 'end';
@@ -659,15 +665,20 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   };
 
   const findTrackAtClientY = (clientY: number, fallbackId: string): string => {
+    let nearestId = fallbackId;
+    let nearestDist = Infinity;
     for (const tr of project.tracks) {
       const el = trackRowRefs.current[tr.id];
       if (!el) continue;
       const r = el.getBoundingClientRect();
-      if (clientY >= r.top && clientY <= r.bottom) {
-        return tr.id;
+      if (clientY >= r.top && clientY <= r.bottom) return tr.id;
+      const dist = clientY < r.top ? r.top - clientY : clientY - r.bottom;
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestId = tr.id;
       }
     }
-    return fallbackId;
+    return nearestId;
   };
 
   const findTrackAtDropY = (clientY: number): string | null => {
@@ -812,6 +823,41 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     }
   };
 
+  const detachClipDrag = () => {
+    const listeners = dragListenersRef.current;
+    if (!listeners) return;
+    window.removeEventListener('pointermove', listeners.move);
+    window.removeEventListener('pointerup', listeners.end);
+    window.removeEventListener('pointercancel', listeners.end);
+    dragListenersRef.current = null;
+  };
+
+  const applyClipDrag = (clientX: number, clientY: number) => {
+    const st = dragStateRef.current;
+    if (!st) return;
+    const deltaBeats = (clientX - st.startClientX) / pxPerBeatRef.current;
+    if (st.mode === 'move') {
+      const rawStart = Math.max(0, st.origStartBeat + deltaBeats);
+      const nextStart = snapBeat(rawStart);
+      const targetTrackId = findTrackAtClientY(clientY, st.origTrackId);
+      const targetTrack = project.tracks.find((tr) => tr.id === targetTrackId);
+      onUpdateClip(st.clipId, {
+        startBeat: nextStart,
+        trackId: targetTrackId,
+        color: targetTrack?.color,
+      });
+    } else {
+      const rawDur = Math.max(0.5, st.origDurationBeats + deltaBeats);
+      const nextDur = shouldSnap
+        ? Math.max(0.25, quantizeBeat(rawDur, project.quantize))
+        : Number(rawDur.toFixed(2));
+      onUpdateClip(st.clipId, { durationBeats: nextDur });
+    }
+  };
+
+  const applyClipDragRef = useRef(applyClipDrag);
+  applyClipDragRef.current = applyClipDrag;
+
   const startClipDrag = (
     e: React.PointerEvent<HTMLElement>,
     clip: Clip,
@@ -830,11 +876,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     } else {
       setSelectedClipIds(new Set([clip.id]));
     }
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
     dragStateRef.current = {
       clipId: clip.id,
       mode,
@@ -844,42 +885,30 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       origDurationBeats: clip.durationBeats,
       origTrackId: clip.trackId,
     };
-  };
-
-  const moveClipDrag = (e: React.PointerEvent<HTMLElement>) => {
-    const st = dragStateRef.current;
-    if (!st) return;
-    const deltaBeats = (e.clientX - st.startClientX) / pxPerBeat;
-    if (st.mode === 'move') {
-      const rawStart = Math.max(0, st.origStartBeat + deltaBeats);
-      const nextStart = snapBeat(rawStart);
-      const targetTrackId = findTrackAtClientY(e.clientY, st.origTrackId);
-      const targetTrack = project.tracks.find((tr) => tr.id === targetTrackId);
-      onUpdateClip(st.clipId, {
-        startBeat: nextStart,
-        trackId: targetTrackId,
-        color: targetTrack?.color,
-      });
-    } else {
-      const rawDur = Math.max(0.5, st.origDurationBeats + deltaBeats);
-      const nextDur = shouldSnap
-        ? Math.max(0.25, quantizeBeat(rawDur, project.quantize))
-        : Number(rawDur.toFixed(2));
-      onUpdateClip(st.clipId, { durationBeats: nextDur });
+    if (!dragListenersRef.current) {
+      const move = (ev: PointerEvent) => applyClipDragRef.current(ev.clientX, ev.clientY);
+      const end = () => {
+        dragStateRef.current = null;
+        detachClipDrag();
+      };
+      dragListenersRef.current = { move, end };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
     }
   };
 
-  const endClipDrag = (e: React.PointerEvent<HTMLElement>) => {
-    if (!dragStateRef.current) return;
-    dragStateRef.current = null;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // ignore
-    }
-  };
+  useEffect(() => {
+    return () => {
+      dragStateRef.current = null;
+      const listeners = dragListenersRef.current;
+      if (!listeners) return;
+      window.removeEventListener('pointermove', listeners.move);
+      window.removeEventListener('pointerup', listeners.end);
+      window.removeEventListener('pointercancel', listeners.end);
+      dragListenersRef.current = null;
+    };
+  }, []);
 
   const startLoopDrag = (e: React.PointerEvent<HTMLElement>, edge: 'start' | 'end') => {
     e.stopPropagation();
@@ -1848,7 +1877,13 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           e.stopPropagation();
                           if (clip.type !== 'automation') openClipEditor(clip);
                         }}
-                        className={`absolute top-1 bottom-1 rounded-xl overflow-hidden cursor-pointer border transition-colors ${
+                        onPointerDown={(e) => {
+                          const target = e.target as HTMLElement;
+                          if (target.closest('button')) return;
+                          if (clip.type === 'automation' && target.closest('svg')) return;
+                          startClipDrag(e, clip, 'move');
+                        }}
+                        className={`absolute top-1 bottom-1 rounded-xl overflow-hidden cursor-grab active:cursor-grabbing border transition-colors touch-none ${
                           clipSelected
                             ? 'border-[var(--studio-text-strong)] ring-1 ring-[var(--studio-violet)] z-10'
                             : 'border-white/15 hover:border-white/35'
@@ -1875,11 +1910,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                           );
                           return (
                             <div
-                              onPointerDown={(e) => startClipDrag(e, clip, 'move')}
-                              onPointerMove={moveClipDrag}
-                              onPointerUp={endClipDrag}
-                              onPointerCancel={endClipDrag}
-                              className="h-4 px-2 flex items-center justify-between gap-1 text-[10px] font-bold text-white truncate touch-none cursor-grab active:cursor-grabbing"
+                              className="h-4 px-2 flex items-center justify-between gap-1 text-[10px] font-bold text-white truncate"
                               style={{ background: `linear-gradient(180deg, ${clip.color} 0%, ${clip.color}b8 100%)` }}
                             >
                               <span className="flex items-center gap-1 min-w-0">
@@ -1952,6 +1983,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                                     <button
                                       type="button"
                                       data-testid="clip-relink-btn"
+                                      onPointerDown={(e) => e.stopPropagation()}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         relinkClipIdRef.current = clip.id;
@@ -2074,9 +2106,6 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
 
                         <div
                           onPointerDown={(e) => startClipDrag(e, clip, 'resize')}
-                          onPointerMove={moveClipDrag}
-                          onPointerUp={endClipDrag}
-                          onPointerCancel={endClipDrag}
                           title="Drag to resize clip length"
                           className="absolute top-0 right-0 bottom-0 w-3 cursor-ew-resize touch-none hover:bg-white/25"
                         />
