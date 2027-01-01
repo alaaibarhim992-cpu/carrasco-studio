@@ -1559,12 +1559,13 @@ export function buildEffectChain(
           let liveParams = readAutoTuneParams(p);
           const atState = createAutoTuneState(ctx.sampleRate);
           const atId = fx.id;
+          let liveBpm = initialBpm;
           proc.onaudioprocess = (ev) => {
             const inL = ev.inputBuffer.getChannelData(0);
             const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
             const outL = ev.outputBuffer.getChannelData(0);
             const outR = ev.outputBuffer.getChannelData(1);
-            processAutoTuneStereo(inL, inR, outL, outR, liveParams, atState, atId);
+            processAutoTuneStereo(inL, inR, outL, outR, liveParams, atState, atId, liveBpm);
           };
           current.connect(proc);
           current = proc;
@@ -1577,7 +1578,8 @@ export function buildEffectChain(
             }
             clearAutoTuneTelemetry(atId);
           });
-          updaters.set(fx.id, (nextFx) => {
+          updaters.set(fx.id, (nextFx, nextBpm) => {
+            liveBpm = nextBpm;
             liveParams = readAutoTuneParams(nextFx.params);
             return true;
           });
@@ -1946,7 +1948,9 @@ export async function processTrackBufferThroughEffectsOffline(
             outL.subarray(pos, end),
             outR.subarray(pos, end),
             atParams,
-            atState
+            atState,
+            undefined,
+            bpm
           );
         }
       }

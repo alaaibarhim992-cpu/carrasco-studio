@@ -49,7 +49,38 @@ export interface AutoTuneParams {
   transpose: number;
   /** 0..100 wet mix */
   mix: number;
+  /** Bit per pitch class (C = bit 0): a set bit means "never tune to this note" */
+  noteMask: number;
+  /** Index into AUTOTUNE_INPUTS */
+  input: number;
+  /** Index into AUTOTUNE_PATTERNS (0 = off) */
+  pattern: number;
+  /** Index into AUTOTUNE_RATES */
+  rate: number;
 }
+
+export const AUTOTUNE_INPUTS = [
+  { name: 'Any', nameAr: 'تلقائي', fMin: 70, fMax: 1000 },
+  { name: 'Male', nameAr: 'رجالي', fMin: 70, fMax: 420 },
+  { name: 'Female', nameAr: 'حريمي', fMin: 140, fMax: 900 },
+  { name: 'Instrument', nameAr: 'آلة', fMin: 70, fMax: 1200 },
+] as const;
+
+/** Rhythmic note patterns, written as steps up the chosen scale. 'oct' is one octave. */
+export const AUTOTUNE_PATTERNS: Array<{ name: string; nameAr: string; steps: Array<number | 'oct'> }> = [
+  { name: 'Off', nameAr: 'بدون', steps: [] },
+  { name: 'Trill', nameAr: 'تريل', steps: [0, 1] },
+  { name: 'Third', nameAr: 'تالتة', steps: [0, 2] },
+  { name: 'Climb', nameAr: 'طلوع', steps: [0, 1, 2, 3] },
+  { name: 'Octave', nameAr: 'أوكتاف', steps: [0, 'oct'] },
+];
+
+/** Step length of a pattern, in beats. */
+export const AUTOTUNE_RATES = [
+  { name: '1/4', beats: 1 },
+  { name: '1/8', beats: 0.5 },
+  { name: '1/16', beats: 0.25 },
+];
 
 export const AUTOTUNE_DEFAULTS: AutoTuneParams = {
   key: 0,
@@ -59,6 +90,10 @@ export const AUTOTUNE_DEFAULTS: AutoTuneParams = {
   amount: 100,
   transpose: 0,
   mix: 100,
+  noteMask: 0,
+  input: 0,
+  pattern: 0,
+  rate: 1,
 };
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -79,6 +114,10 @@ export function readAutoTuneParams(p: Record<string, number> | undefined): AutoT
     amount: clamp(pick('amount'), 0, 100),
     transpose: clamp(pick('transpose'), -12, 12),
     mix: clamp(pick('mix'), 0, 100),
+    noteMask: clamp(Math.round(pick('noteMask')), 0, 4095),
+    input: clamp(Math.round(pick('input')), 0, AUTOTUNE_INPUTS.length - 1),
+    pattern: clamp(Math.round(pick('pattern')), 0, AUTOTUNE_PATTERNS.length - 1),
+    rate: clamp(Math.round(pick('rate')), 0, AUTOTUNE_RATES.length - 1),
   };
 }
 
@@ -87,6 +126,22 @@ export function scalePitchClasses(keyRoot: number, scaleIndex: number): number[]
   const sc = AUTOTUNE_SCALES[clamp(Math.round(scaleIndex), 0, AUTOTUNE_SCALES.length - 1)];
   const root = ((Math.round(keyRoot) % 12) + 12) % 12;
   return sc.degrees.map((d) => (((root + d) % 12) + 12) % 12).sort((a, b) => a - b);
+}
+
+/** Scale notes minus the ones the singer switched off. Switching everything off is ignored. */
+export function allowedPitchClasses(keyRoot: number, scaleIndex: number, noteMask: number): number[] {
+  const all = scalePitchClasses(keyRoot, scaleIndex);
+  const kept = all.filter((pc) => !(noteMask & (1 << Math.floor(pc))));
+  return kept.length > 0 ? kept : all;
+}
+
+/** Semitones from `targetMidi` to the note `step` places up the scale. */
+export function patternOffset(targetMidi: number, pcs: number[], step: number | 'oct'): number {
+  if (step === 'oct') return 12;
+  const base = Math.floor(targetMidi / 12) * 12;
+  const notes = [-12, 0, 12, 24].flatMap((o) => pcs.map((pc) => base + o + pc)).sort((a, b) => a - b);
+  const at = notes.findIndex((m) => m >= targetMidi - 1e-6);
+  return (notes[at + step] ?? targetMidi) - targetMidi;
 }
 
 export function midiToHz(midi: number): number {
@@ -255,6 +310,8 @@ export interface AutoTuneState {
   ratioPrev: number;
   lastHz: number;
   scaleSignature: string;
+  /** Samples processed so far: the clock for rhythmic patterns */
+  elapsed: number;
 }
 
 export function createAutoTuneState(sampleRate: number): AutoTuneState {
@@ -277,6 +334,7 @@ export function createAutoTuneState(sampleRate: number): AutoTuneState {
     ratioPrev: 1,
     lastHz: 0,
     scaleSignature: '',
+    elapsed: 0,
   };
 }
 
@@ -346,7 +404,8 @@ export function processAutoTuneStereo(
   outR: Float32Array,
   params: AutoTuneParams,
   st: AutoTuneState,
-  effectId?: string
+  effectId?: string,
+  bpm = 120
 ): AutoTuneTelemetry {
   const n = inL.length;
   const sr = st.sampleRate;
@@ -365,17 +424,18 @@ export function processAutoTuneStereo(
   if (st.analysisFill >= ANALYSIS_WINDOW) {
     const start = (st.analysisPos - ANALYSIS_WINDOW + RING_SIZE) % RING_SIZE;
     for (let i = 0; i < ANALYSIS_WINDOW; i++) st.scratch[i] = st.analysisRing[(start + i) % RING_SIZE];
-    detected = yinDetect(st.scratch, sr);
+    const range = AUTOTUNE_INPUTS[params.input];
+    detected = yinDetect(st.scratch, sr, range.fMin, range.fMax);
   }
-  const voiced = detected !== null && detected.confidence >= 0.72 && detected.hz > 60 && detected.hz < 1200;
+  const voiced = detected !== null && detected.confidence >= 0.72 && detected.hz > 60 && detected.hz < 1250;
 
   // 3) scale / hysteresis bookkeeping
-  const signature = `${params.key}:${params.scale}`;
+  const signature = `${params.key}:${params.scale}:${params.noteMask}`;
   if (signature !== st.scaleSignature) {
     st.scaleSignature = signature;
     st.heldMidi = null;
   }
-  const pcs = scalePitchClasses(params.key, params.scale);
+  const pcs = allowedPitchClasses(params.key, params.scale, params.noteMask);
 
   let targetCorrection = 0;
   let targetHz = 0;
@@ -412,7 +472,16 @@ export function processAutoTuneStereo(
   if (!Number.isFinite(st.correctionCents)) st.correctionCents = 0;
 
   // 5) ratio ramp across the block and shift
-  const totalCents = st.correctionCents + params.transpose * 100;
+  const steps = AUTOTUNE_PATTERNS[params.pattern].steps;
+  let jump = 0;
+  if (steps.length > 0 && voiced && st.heldMidi !== null) {
+    const beat = ((st.elapsed / sr) * bpm) / 60;
+    const index = Math.floor(beat / AUTOTUNE_RATES[params.rate].beats) % steps.length;
+    jump = patternOffset(st.heldMidi, pcs, steps[index]);
+    targetHz = midiToHz(st.heldMidi + jump);
+  }
+  st.elapsed += n;
+  const totalCents = st.correctionCents + (params.transpose + jump) * 100;
   const ratioTarget = clamp(Math.pow(2, totalCents / 1200), 0.5, 2);
   const wet = params.mix / 100;
   shiftBlock(st, inL, inR, outL, outR, st.ratioPrev, ratioTarget, wet);

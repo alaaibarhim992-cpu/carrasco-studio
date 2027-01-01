@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AUTOTUNE_INPUTS,
   AUTOTUNE_NOTE_NAMES,
+  AUTOTUNE_PATTERNS,
+  AUTOTUNE_RATES,
   AUTOTUNE_SCALES,
   getAutoTuneTelemetry,
   readAutoTuneParams,
@@ -298,13 +301,57 @@ const PitchMeter: React.FC<{
 };
 
 /* ------------------------------------------------------------------ */
+/* Tuner: the note being sung and how far off it is                    */
+/* ------------------------------------------------------------------ */
+const TunerStrip: React.FC<{ effectId: string; lang: Language }> = ({ effectId, lang }) => {
+  const [reading, setReading] = useState<{ note: string; cents: number } | null>(null);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const tele = getAutoTuneTelemetry(effectId);
+      if (!tele || !tele.voiced || tele.hz <= 0 || performance.now() - tele.updatedAt > 500) {
+        setReading(null);
+        return;
+      }
+      const midi = hzToMidiSafe(tele.hz);
+      const target = hzToMidiSafe(Math.max(1, tele.targetHz));
+      setReading({ note: noteLabel(target), cents: Math.max(-100, Math.min(100, Math.round((midi - target) * 100))) });
+    }, 80);
+    return () => window.clearInterval(timer);
+  }, [effectId]);
+
+  const cents = reading?.cents ?? 0;
+  const good = reading !== null && Math.abs(cents) <= 10;
+  return (
+    <div dir="ltr" className="shrink-0 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-canvas-bg)] px-3 py-1.5" data-testid="autotune-tuner">
+      <div className="flex items-center justify-between font-mono">
+        <span className="text-[10px] text-[var(--studio-text-muted)]">{lang === 'ar' ? 'أوطى' : 'FLAT'}</span>
+        <span className="text-2xl font-bold text-[var(--studio-text-strong)] leading-none">
+          {reading ? reading.note : '—'}
+          <span className="ml-2 text-[11px] text-[var(--studio-text-muted)]">{reading ? `${cents > 0 ? '+' : ''}${cents}¢` : ''}</span>
+        </span>
+        <span className="text-[10px] text-[var(--studio-text-muted)]">{lang === 'ar' ? 'أعلى' : 'SHARP'}</span>
+      </div>
+      <div className="relative mt-1 h-3 rounded-full bg-[var(--studio-border)]">
+        <span className="absolute left-[45%] w-[10%] h-full bg-[var(--studio-teal)]/30" />
+        {reading && (
+          <span
+            className={`absolute -top-0.5 h-4 w-1.5 -ml-[3px] rounded-full ${good ? 'bg-[var(--studio-teal)]' : 'bg-[var(--studio-accent)]'}`}
+            style={{ left: `${50 + cents / 2}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 export const AutoTunePanel: React.FC<AutoTunePanelProps> = ({ effectId, params, onChange, isPlaying, compact = false, lang }) => {
   const pr = readAutoTuneParams(params);
   const ar = lang === 'ar';
 
-  const chipBase = 'h-7 min-w-[28px] px-1.5 rounded-md text-[11px] font-semibold border touch-hit-44';
+  const chipBase = 'h-8 min-w-[28px] px-2 rounded-md text-[11px] font-semibold border touch-hit-44';
   const chipOn = 'bg-[var(--studio-teal)] border-[var(--studio-teal)] text-[var(--studio-teal-contrast)]';
   const chipOff = 'bg-[var(--studio-bg)] border-[var(--studio-border)] text-[var(--studio-text-secondary)]';
 
@@ -385,62 +432,80 @@ export const AutoTunePanel: React.FC<AutoTunePanelProps> = ({ effectId, params, 
     );
   }
 
+  const pcs = scalePitchClasses(pr.key, pr.scale);
+  const fieldCls =
+    'h-8 rounded-md border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[11px] px-1.5 text-[var(--studio-text)]';
+  const boxCls = 'rounded-lg border border-[var(--studio-border)] bg-[var(--studio-well-bg)] p-2';
+  const chip = (on: boolean) => `${chipBase} ${on ? chipOn : chipOff}`;
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2 rounded-xl border border-[var(--studio-border)] studio-glass-card p-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] font-mono text-[var(--studio-text-muted)] mr-0.5">{ar ? 'المفتاح' : 'KEY'}</span>
-          <div className="flex flex-wrap gap-1">
-            {AUTOTUNE_NOTE_NAMES.map((name, i) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => onChange({ key: i })}
-                aria-pressed={pr.key === i}
-                className={`${chipBase} ${pr.key === i ? chipOn : chipOff}`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="flex items-center gap-1.5">
-          <span className="text-[10px] font-mono text-[var(--studio-text-muted)]">{ar ? 'السلم / المقام' : 'SCALE'}</span>
-          <select
-            value={pr.scale}
-            onChange={(e) => onChange({ scale: Number(e.target.value) })}
-            className="h-7 rounded-md border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[11px] px-1.5 text-[var(--studio-text)]"
-          >
-            {AUTOTUNE_SCALES.map((sc, i) => (
-              <option key={sc.id} value={i}>
-                {ar ? sc.nameAr : sc.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onChange({ retune: 40, humanize: 35, amount: 85 })}
-            className="h-7 px-2 rounded-md text-[11px] font-semibold border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-text-secondary)]"
-          >
-            {ar ? 'طبيعي' : 'Natural'}
-          </button>
-          <button
-            type="button"
-            onClick={() => onChange({ retune: 0, humanize: 0, amount: 100 })}
-            className="h-7 px-2 rounded-md text-[11px] font-semibold border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-text-secondary)]"
-          >
-            {ar ? 'هارد (روبوت)' : 'Hard tune'}
-          </button>
-        </div>
+    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 rounded-xl border border-[var(--studio-border)] studio-glass-card p-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <select aria-label={ar ? 'نوع الصوت' : 'Input type'} value={pr.input} onChange={(e) => onChange({ input: Number(e.target.value) })} className={fieldCls}>
+          {AUTOTUNE_INPUTS.map((v, i) => (
+            <option key={v.name} value={i}>{ar ? `صوت: ${v.nameAr}` : `Voice: ${v.name}`}</option>
+          ))}
+        </select>
+        <select aria-label={ar ? 'المفتاح' : 'Key'} value={pr.key} onChange={(e) => onChange({ key: Number(e.target.value) })} className={fieldCls}>
+          {AUTOTUNE_NOTE_NAMES.map((name, i) => (
+            <option key={name} value={i}>{ar ? `المفتاح: ${name}` : `Key: ${name}`}</option>
+          ))}
+        </select>
+        <select aria-label={ar ? 'السلم / المقام' : 'Scale'} value={pr.scale} onChange={(e) => onChange({ scale: Number(e.target.value), noteMask: 0 })} className={fieldCls}>
+          {AUTOTUNE_SCALES.map((sc, i) => (
+            <option key={sc.id} value={i}>{ar ? sc.nameAr : sc.name}</option>
+          ))}
+        </select>
+        <button type="button" onClick={() => onChange({ retune: 40, humanize: 35, amount: 85 })} className={chip(false)}>
+          {ar ? 'طبيعي' : 'Natural'}
+        </button>
+        <button type="button" onClick={() => onChange({ retune: 0, humanize: 0, amount: 100 })} className={chip(false)}>
+          {ar ? 'هارد' : 'Hard'}
+        </button>
       </div>
 
-      <div className="relative flex-1 min-h-[100px] rounded-lg border border-[var(--studio-border)] bg-[var(--studio-canvas-bg)] overflow-hidden">
-        <PitchMeter effectId={effectId} keyRoot={pr.key} scaleIdx={pr.scale} isPlaying={isPlaying} lang={lang} />
+      <TunerStrip effectId={effectId} lang={lang} />
+
+      <div className="grid grid-cols-12 gap-1" dir="ltr" data-testid="autotune-notes">
+        {AUTOTUNE_NOTE_NAMES.map((name, i) => {
+          const inScale = pcs.some((pc) => Math.floor(pc) === i);
+          const on = inScale && !(pr.noteMask & (1 << i));
+          return (
+            <button
+              key={name}
+              type="button"
+              disabled={!inScale}
+              aria-pressed={on}
+              onClick={() => onChange({ noteMask: pr.noteMask ^ (1 << i) })}
+              className={`h-9 rounded-md border text-[11px] font-bold disabled:opacity-25 ${on ? chipOn : chipOff}`}
+            >
+              {name}
+            </button>
+          );
+        })}
       </div>
 
       {knobs}
+
+      <div className={`${boxCls} flex flex-wrap items-center gap-1.5`}>
+        <span className="text-[11px] font-semibold text-[var(--studio-text-muted)]">{ar ? 'مؤثر إيقاعي' : 'Rhythm FX'}</span>
+        {AUTOTUNE_PATTERNS.map((p, i) => (
+          <button key={p.name} type="button" aria-pressed={pr.pattern === i} onClick={() => onChange({ pattern: i })} className={chip(pr.pattern === i)}>
+            {ar ? p.nameAr : p.name}
+          </button>
+        ))}
+        <span className="flex items-center gap-1" dir="ltr">
+          {AUTOTUNE_RATES.map((r, i) => (
+            <button key={r.name} type="button" disabled={pr.pattern === 0} aria-pressed={pr.rate === i} onClick={() => onChange({ rate: i })} className={`${chip(pr.rate === i)} disabled:opacity-30`}>
+              {r.name}
+            </button>
+          ))}
+        </span>
+      </div>
+
+      <div className="relative shrink-0 h-[140px] rounded-lg border border-[var(--studio-border)] bg-[var(--studio-canvas-bg)] overflow-hidden">
+        <PitchMeter effectId={effectId} keyRoot={pr.key} scaleIdx={pr.scale} isPlaying={isPlaying} lang={lang} />
+      </div>
     </div>
   );
 };
