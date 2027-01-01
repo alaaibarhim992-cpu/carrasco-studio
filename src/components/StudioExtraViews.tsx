@@ -293,6 +293,31 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
     (spec) => searching || folderOf(spec) === folder
   );
 
+  const pluginGrid = (
+      <div
+        data-testid="effects-hub-grid"
+        className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5"
+      >
+        {catalogItems.map((item) => (
+          <EffectCard
+            key={item.type}
+            spec={item}
+            lang={lang}
+            size="full"
+            isScrollingRef={lastScrollAtRef}
+            onSelect={handleCardSelect}
+          />
+        ))}
+        {searching && catalogItems.length === 0 && (
+          <div className="col-span-full text-center text-xs text-[var(--studio-text-muted)] py-8">
+            {lang === 'ar'
+              ? `لم يتم العثور على مؤثرات مطابقة لـ "${fxSearch}".`
+              : `No plugins matched "${fxSearch}".`}
+          </div>
+        )}
+      </div>
+  );
+
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
@@ -519,21 +544,10 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
       {/* Folder path & search */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          {folder && !searching && (
-            <button
-              type="button"
-              data-testid="effects-folder-back"
-              onClick={() => setFolder(null)}
-              className="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[var(--studio-text-strong)]"
-            >
-              {lang === 'ar' ? '→ رجوع' : '← Back'}
-            </button>
-          )}
           <span className="text-sm font-bold text-[var(--studio-text-strong)]">
             {searching
               ? lang === 'ar' ? 'نتائج البحث' : 'Search results'
-              : FX_FOLDERS.find((f) => f.id === folder)?.[lang === 'ar' ? 'labelAr' : 'label'] ??
-                (lang === 'ar' ? 'مجلدات المؤثرات' : 'Effect folders')}
+              : lang === 'ar' ? 'مجلدات المؤثرات' : 'Effect folders'}
           </span>
         </div>
 
@@ -550,72 +564,45 @@ export const EffectsHubView: React.FC<EffectsHubViewProps> = React.memo(({
 
       {IS_WINDOWS_APP && <InstalledVst3List isArabic={lang === 'ar'} query={fxSearch} />}
 
-      {!folder && !searching && (
-        <div data-testid="effects-folders" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+      {/* Effect folders, one under the other; the open one shows its plugins right below it */}
+      {!searching && (
+        <div data-testid="effects-folders" className="flex flex-col gap-2">
           {FX_FOLDERS.map((f) => {
             const Icon = f.icon;
             const count = EFFECT_CATALOG.filter((spec) => folderOf(spec) === f.id).length;
+            const open = folder === f.id;
             return (
-              <button
+              <div
                 key={f.id}
-                type="button"
-                data-testid={`effects-folder-${f.id}`}
-                onClick={() => setFolder(f.id)}
-                className="min-h-[112px] p-3 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-transform active:scale-95"
-                style={{
-                  borderColor: `${f.color}66`,
-                  background: `linear-gradient(160deg, ${f.color}33 0%, ${f.color}0d 55%, transparent 100%), var(--studio-surface)`,
-                  boxShadow: `0 0 12px ${f.color}33, inset 0 1px 0 rgba(255,255,255,0.10)`,
-                }}
+                className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-elevated)] overflow-hidden"
+                style={{ borderInlineStart: `4px solid ${f.color}` }}
               >
-                <span
-                  aria-hidden="true"
-                  className="w-11 h-11 rounded-xl flex items-center justify-center text-white"
-                  style={{
-                    background: `linear-gradient(145deg, ${f.color}, ${f.color}99)`,
-                    boxShadow: `0 0 14px ${f.color}80, inset 0 1px 0 rgba(255,255,255,0.35)`,
-                  }}
+                <button
+                  type="button"
+                  data-testid={`effects-folder-${f.id}`}
+                  aria-expanded={open}
+                  onClick={() => setFolder(open ? null : f.id)}
+                  className="w-full min-h-[48px] px-3 flex items-center gap-2.5 text-start"
                 >
-                  <Icon className="w-6 h-6" />
-                </span>
-                <span className="text-sm font-bold leading-tight text-center text-[var(--studio-text-strong)]">
-                  {lang === 'ar' ? f.labelAr : f.label}
-                </span>
-                <span
-                  className="px-2 rounded-full text-[11px] font-semibold text-[var(--studio-text-strong)]"
-                  style={{ backgroundColor: `${f.color}33` }}
-                >
-                  {count}
-                </span>
-              </button>
+                  <Icon aria-hidden="true" className="w-5 h-5 shrink-0" style={{ color: f.color }} />
+                  <span className="flex-1 text-sm font-bold text-[var(--studio-text-strong)]">
+                    {lang === 'ar' ? f.labelAr : f.label}
+                  </span>
+                  <span className="text-xs text-[var(--studio-text-muted)]">{count}</span>
+                  <span aria-hidden="true" className="text-[var(--studio-text-muted)]">
+                    {open ? '▴' : '▾'}
+                  </span>
+                </button>
+                {open && (
+                  <div className="p-2.5 border-t border-[var(--studio-border)]">{pluginGrid}</div>
+                )}
+              </div>
             );
           })}
         </div>
       )}
 
-      {/* Plugin Cards Grid (responsive 150px+ DSP visual cards) */}
-      <div
-        data-testid="effects-hub-grid"
-        className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5"
-      >
-        {catalogItems.map((item) => (
-          <EffectCard
-            key={item.type}
-            spec={item}
-            lang={lang}
-            size="full"
-            isScrollingRef={lastScrollAtRef}
-            onSelect={handleCardSelect}
-          />
-        ))}
-        {searching && catalogItems.length === 0 && (
-          <div className="col-span-full text-center text-xs text-[var(--studio-text-muted)] py-8">
-            {lang === 'ar'
-              ? `لم يتم العثور على مؤثرات مطابقة لـ "${fxSearch}".`
-              : `No plugins matched "${fxSearch}".`}
-          </div>
-        )}
-      </div>
+      {searching && pluginGrid}
 
       {/* Target Channel Chooser Prompt (only shown if project has 0 tracks and Master was not explicitly selected) */}
       {pendingSpec && (
