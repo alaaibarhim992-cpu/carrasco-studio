@@ -119,7 +119,31 @@ export async function openDesktopFiles(options: {
   }
 }
 
+type Progress = (fraction: number) => void;
+
+/**
+ * Writes a big file a piece at a time through one open handle. Sending a whole
+ * WAV across to Android in one go can fail and leave an empty file.
+ */
+async function writeInChunks(path: string, bytes: Uint8Array, onProgress?: Progress): Promise<void> {
+  const { open } = await import('@tauri-apps/plugin-fs');
+  const file = await open(path, { write: true, create: true, truncate: true });
+  try {
+    const chunk = 512 * 1024;
+    let pos = 0;
+    while (pos < bytes.length) {
+      const written = await file.write(bytes.subarray(pos, pos + chunk));
+      if (written <= 0) throw new Error('Could not write the file (is the storage full?)');
+      pos += written;
+      onProgress?.(Math.min(1, pos / bytes.length));
+    }
+  } finally {
+    await file.close();
+  }
+}
+
 export async function saveDesktopFile(options: {
+  onProgress?: Progress;
   bytes: Uint8Array;
   defaultFilename: string;
   filterName: string;
@@ -128,18 +152,13 @@ export async function saveDesktopFile(options: {
   dialogTitle: string;
 }): Promise<'saved' | 'cancelled'> {
   let save = getTauriBridge()?.dialog?.save;
-  let writeFile = getTauriBridge()?.fs?.writeFile;
   // The packaged apps don't expose window.__TAURI__, so load the plugins directly.
   // (A plain <a download> saves nothing inside the Android WebView.)
-  if ((!save || !writeFile) && isDesktopApp()) {
-    const [dialog, fs] = await Promise.all([
-      import('@tauri-apps/plugin-dialog'),
-      import('@tauri-apps/plugin-fs'),
-    ]);
+  if (!save && isDesktopApp()) {
+    const dialog = await import('@tauri-apps/plugin-dialog');
     save = dialog.save as NonNullable<typeof save>;
-    writeFile = fs.writeFile;
   }
-  if (save && writeFile) {
+  if (save) {
     // The system "save as" screen: this is where the person picks the folder.
     const targetPath = await save({
       title: options.dialogTitle,
@@ -147,7 +166,7 @@ export async function saveDesktopFile(options: {
       filters: [{ name: options.filterName, extensions: options.extensions }],
     });
     if (!targetPath) return 'cancelled';
-    await writeFile(targetPath, options.bytes);
+    await writeInChunks(targetPath, options.bytes, options.onProgress);
     return 'saved';
   }
 
@@ -167,11 +186,12 @@ export async function saveDesktopFile(options: {
 }
 
 export async function saveDesktopStemsFolder(
-  stems: Array<{ filename: string; bytes: Uint8Array }>
+  stems: Array<{ filename: string; bytes: Uint8Array }>,
+  onProgress?: Progress
 ): Promise<'saved' | 'cancelled'> {
   if (stems.length === 0) return 'cancelled';
   const bridge = getTauriBridge();
-  if (bridge?.dialog?.open && bridge?.fs?.writeFile) {
+  if (bridge?.dialog?.open) {
     try {
       const dir = await bridge.dialog.open({
         title: 'Choose Folder for Track Stems',
@@ -180,8 +200,10 @@ export async function saveDesktopStemsFolder(
       });
       if (!dir || Array.isArray(dir)) return 'cancelled';
       const sep = dir.includes('\\') ? '\\' : '/';
-      for (const stem of stems) {
-        await bridge.fs.writeFile(`${dir.replace(/[/\\]+$/, '')}${sep}${stem.filename}`, stem.bytes);
+      for (const [i, stem] of stems.entries()) {
+        await writeInChunks(`${dir.replace(/[/\\]+$/, '')}${sep}${stem.filename}`, stem.bytes, (f) =>
+          onProgress?.((i + f) / stems.length)
+        );
       }
       return 'saved';
     } catch (error) {
@@ -190,8 +212,9 @@ export async function saveDesktopStemsFolder(
   }
 
   // Android has no folder picker: each track gets its own "save as" screen.
-  for (const stem of stems) {
+  for (const [i, stem] of stems.entries()) {
     const result = await saveDesktopFile({
+      onProgress: (f) => onProgress?.((i + f) / stems.length),
       bytes: stem.bytes,
       defaultFilename: stem.filename,
       filterName: 'WAV Audio',

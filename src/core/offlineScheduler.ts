@@ -7,7 +7,8 @@ export type TimedEvent = { when: number; play: () => void };
 export async function renderScheduled(
   ctx: OfflineAudioContext,
   events: TimedEvent[],
-  windowSec = 1
+  windowSec = 1,
+  onProgress?: (fraction: number) => void
 ): Promise<AudioBuffer> {
   const queue = [...events].sort((a, b) => a.when - b.when);
   const duration = ctx.length / ctx.sampleRate;
@@ -25,6 +26,7 @@ export async function renderScheduled(
   for (let k = 1; k * windowSec < duration; k++) {
     void ctx.suspend(k * windowSec).then(() => {
       try {
+        onProgress?.((k * windowSec) / duration);
         playUntil((k + 2) * windowSec);
       } finally {
         void ctx.resume();
@@ -51,7 +53,8 @@ export async function renderInSegments(
   length: number,
   sampleRate: number,
   events: SegmentEvent[],
-  createWet: (ctx: OfflineAudioContext) => AudioNode | undefined
+  createWet: (ctx: OfflineAudioContext) => AudioNode | undefined,
+  onProgress?: (fraction: number) => void
 ): Promise<{ left: Float32Array; right: Float32Array }> {
   const left = new Float32Array(length);
   const right = new Float32Array(length);
@@ -64,9 +67,16 @@ export async function renderInSegments(
     else groups.set(k, [ev]);
   }
   const queue = [...groups];
+  const done = new Array<number>(queue.length).fill(0);
+  const total = queue.length;
+  const report = (i: number, f: number) => {
+    done[i] = f;
+    onProgress?.(done.reduce((a, b) => a + b, 0) / total);
+  };
   const worker = async () => {
     for (let item = queue.shift(); item; item = queue.shift()) {
       const [k, group] = item;
+      const index = total - queue.length - 1;
       const start = k * segment;
       if (start >= length) continue;
       const ctx = new OfflineAudioContext(2, Math.min(segment + TAIL_SEC * sampleRate, length - start), sampleRate);
@@ -74,8 +84,11 @@ export async function renderInSegments(
       const offset = k * SEGMENT_SEC;
       const buf = await renderScheduled(
         ctx,
-        group.map((ev) => ({ when: ev.when - offset, play: () => ev.play(ctx, wet, offset) }))
+        group.map((ev) => ({ when: ev.when - offset, play: () => ev.play(ctx, wet, offset) })),
+        1,
+        (f) => report(index, f)
       );
+      report(index, 1);
       const l = buf.getChannelData(0);
       const r = buf.getChannelData(1);
       for (let i = 0; i < l.length; i++) {

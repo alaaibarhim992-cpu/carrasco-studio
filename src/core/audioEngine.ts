@@ -5017,7 +5017,7 @@ export class CarrascoAudioEngine {
   public async renderOfflineMix(
     rawProject: ProjectState,
     onlyTrackId?: string,
-    opts?: { maxBeats?: number; sampleRateOverride?: number }
+    opts?: { maxBeats?: number; sampleRateOverride?: number; onProgress?: (fraction: number) => void }
   ): Promise<{ left: Float32Array; right: Float32Array; sampleRate: number }> {
     const res = await this._renderOfflineInternal(rawProject, onlyTrackId, opts);
     return res.master;
@@ -5036,7 +5036,7 @@ export class CarrascoAudioEngine {
   private async _renderOfflineInternal(
     rawProject: ProjectState,
     onlyTrackId?: string,
-    opts?: { maxBeats?: number; sampleRateOverride?: number }
+    opts?: { maxBeats?: number; sampleRateOverride?: number; onProgress?: (fraction: number) => void }
   ): Promise<{
     master: { left: Float32Array; right: Float32Array; sampleRate: number };
     trackAudios: Record<string, { left: Float32Array; right: Float32Array; sampleRate: number }>;
@@ -5062,6 +5062,15 @@ export class CarrascoAudioEngine {
     // Phase 1: Render each audible track dry & process its full hybrid effect chain in exact order
     const processedTrackBuffers: { track: Track; left: Float32Array; right: Float32Array }[] = [];
     const trackAudios: Record<string, { left: Float32Array; right: Float32Array; sampleRate: number }> = {};
+
+    // Progress: tracks take the first 85%, mixing and mastering the rest.
+    const rendering = project.tracks.filter(
+      (t) =>
+        (onlyTrackId ? t.id === onlyTrackId : isTrackAudibleInMix(t, project.tracks, project.busMutes, project.busSolos)) &&
+        project.clips.some((c) => c.trackId === t.id && c.type !== 'automation')
+    ).length;
+    const trackProgress = (fraction: number) =>
+      opts?.onProgress?.((0.85 * (processedTrackBuffers.length + fraction)) / Math.max(1, rendering));
 
     for (const track of project.tracks) {
       if (onlyTrackId && track.id !== onlyTrackId) continue;
@@ -5225,13 +5234,15 @@ export class CarrascoAudioEngine {
       let dryL: Float32Array;
       let dryR: Float32Array;
       if (clipEvents.length === 0) {
-        ({ left: dryL, right: dryR } = await renderInSegments(lengthSamples, sampleRate, events, createWet));
+        ({ left: dryL, right: dryR } = await renderInSegments(lengthSamples, sampleRate, events, createWet, (f) =>
+          trackProgress(f * 0.9)
+        ));
       } else {
         const wet = createWet(dryOff);
         const dryRendered = await renderScheduled(dryOff, [
           ...clipEvents,
           ...events.map((ev) => ({ when: ev.when, play: () => ev.play(dryOff, wet, 0) })),
-        ]);
+        ], 1, (f) => trackProgress(f * 0.9));
         dryL = new Float32Array(dryRendered.getChannelData(0));
         dryR = new Float32Array(dryRendered.getChannelData(1));
       }
@@ -5245,6 +5256,7 @@ export class CarrascoAudioEngine {
       );
       processedTrackBuffers.push({ track, left: processed.left, right: processed.right });
       trackAudios[track.id] = { left: processed.left, right: processed.right, sampleRate };
+      trackProgress(0);
     }
 
     // Phase 2: Mix processed tracks through Group Buses (+ busEffects including JS processors) + Shared Send Reverb/Delay into PreMaster
@@ -5440,7 +5452,9 @@ export class CarrascoAudioEngine {
     }
 
     preMaster.connect(mixOff.destination);
+    opts?.onProgress?.(0.88);
     const preMasterBuf = await mixOff.startRendering();
+    opts?.onProgress?.(0.93);
     const pmL = new Float32Array(preMasterBuf.getChannelData(0));
     const pmR =
       preMasterBuf.numberOfChannels > 1 ? new Float32Array(preMasterBuf.getChannelData(1)) : new Float32Array(pmL);

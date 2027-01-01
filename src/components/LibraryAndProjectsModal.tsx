@@ -805,6 +805,14 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
   const [tab, setTab] = useState<'projects' | 'export'>(mode);
   const [busyMessage, setBusyMessage] = useState('');
   const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState(0);
+  // Moves the bar to a point between 0 and 1; it never goes backwards during one export.
+  const report = (fraction: number) =>
+    setProgress((prev) => Math.max(prev, Math.min(100, Math.round(fraction * 100))));
+  const renderSteps = (from: number, to: number) => ({
+    onProgress: (f: number) => report(from + f * (to - from)),
+  });
+  const saveSteps = (f: number) => report(0.9 + f * 0.1);
   const [selectedStemTrackId, setSelectedStemTrackId] = useState(project.tracks[0]?.id ?? '');
   const projectBundleInputRef = useRef<HTMLInputElement>(null);
 
@@ -816,6 +824,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
   // Runs one export with a visible progress screen; the pause lets it paint before the heavy work.
   const withProgress = (task: () => Promise<void>) => async () => {
     if (working) return;
+    setProgress(1);
     setWorking(true);
     try {
       await new Promise((resolve) => setTimeout(resolve, 60));
@@ -835,6 +844,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
       await onEnsureAssetsLoaded?.();
       const bytes = serializeProjectBundle(project, audioAssets);
       const result = await saveDesktopFile({
+        onProgress: saveSteps,
         bytes,
         defaultFilename: `${safeSlug}.carrasco.json`,
         filterName: 'CARRASCO Project Archive',
@@ -877,9 +887,10 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
     setBusyMessage(`Rendering ${project.bitDepth}-bit / ${project.sampleRate / 1000}kHz WAV...`);
     try {
       await onEnsureAssetsLoaded?.();
-      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project);
+      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, undefined, renderSteps(0, 0.85));
       const wav = encodeWavBuffer(left, right, sampleRate, project.bitDepth);
       const result = await saveDesktopFile({
+        onProgress: saveSteps,
         bytes: wav,
         defaultFilename: `${safeSlug}-${project.bitDepth}bit.wav`,
         filterName: 'WAV Audio',
@@ -898,11 +909,12 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
     try {
       await onEnsureAssetsLoaded?.();
       setBusyMessage(lang === 'ar' ? 'جاري تجميع الصوت...' : 'Rendering audio...');
-      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project);
+      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, undefined, renderSteps(0, 0.7));
       const mp3 = await encodeMp3BufferAsync(left, right, sampleRate, 320, (f) =>
-        setBusyMessage(`MP3 ${Math.round(f * 100)}%`)
+        report(0.7 + f * 0.2)
       );
       const result = await saveDesktopFile({
+        onProgress: saveSteps,
         bytes: mp3,
         defaultFilename: `${safeSlug}.mp3`,
         filterName: 'MP3 Audio',
@@ -921,15 +933,20 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
     try {
       await onEnsureAssetsLoaded?.();
       const stems: Array<{ filename: string; bytes: Uint8Array }> = [];
-      for (const tr of project.tracks) {
-        const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, tr.id);
+      for (const [i, tr] of project.tracks.entries()) {
+        const share = 0.9 / project.tracks.length;
+        const { left, right, sampleRate } = await audioEngine.renderOfflineMix(
+          project,
+          tr.id,
+          renderSteps(i * share, (i + 1) * share)
+        );
         const wav = encodeWavBuffer(left, right, sampleRate, project.bitDepth);
         stems.push({
           filename: `${safeSlug}-stem-${safeName(tr.name)}.wav`,
           bytes: wav,
         });
       }
-      const result = await saveDesktopStemsFolder(stems);
+      const result = await saveDesktopStemsFolder(stems, saveSteps);
       setBusyMessage(
         result === 'cancelled'
           ? 'Stem export cancelled.'
@@ -946,9 +963,10 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
     setBusyMessage(`Rendering ${tr.name}...`);
     try {
       await onEnsureAssetsLoaded?.();
-      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, tr.id);
+      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, tr.id, renderSteps(0, 0.85));
       const wav = encodeWavBuffer(left, right, sampleRate, project.bitDepth);
       const result = await saveDesktopFile({
+        onProgress: saveSteps,
         bytes: wav,
         defaultFilename: `${safeSlug}-${safeName(tr.name)}.wav`,
         filterName: 'WAV Audio',
@@ -973,6 +991,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
       );
     const bytes = encodeMidiFile(midiNotes, project.bpm, project.name);
     const result = await saveDesktopFile({
+      onProgress: saveSteps,
       bytes,
       defaultFilename: `${safeSlug}.mid`,
       filterName: 'MIDI Arrangement',
@@ -987,7 +1006,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
     setBusyMessage('Preparing mix for sharing...');
     try {
       await onEnsureAssetsLoaded?.();
-      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project);
+      const { left, right, sampleRate } = await audioEngine.renderOfflineMix(project, undefined, renderSteps(0, 0.85));
       const wav = encodeWavBuffer(left, right, sampleRate, 16);
       const copy = new Uint8Array(wav.length);
       copy.set(wav);
@@ -997,6 +1016,7 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
         setBusyMessage('Shared successfully.');
       } else {
         const result = await saveDesktopFile({
+          onProgress: saveSteps,
           bytes: wav,
           defaultFilename: `${safeSlug}.wav`,
           filterName: 'WAV Audio',
@@ -1361,12 +1381,27 @@ export const ProjectsAndExportModal: React.FC<ProjectsAndExportModalProps> = ({
                 className="w-full max-w-xs rounded-2xl bg-[var(--studio-elevated)] border border-[var(--studio-accent-border)] p-4 flex flex-col items-center gap-3 text-center shadow-2xl"
               >
                 {working && (
-                  <span className="w-10 h-10 rounded-full border-4 border-[var(--studio-border)] border-t-[var(--studio-accent)] animate-spin" />
-                )}
-                {working && (
                   <span className="text-sm font-bold text-[var(--studio-text-strong)]">
                     {lang === 'ar' ? 'جاري تجهيز الملف...' : 'Preparing your file...'}
                   </span>
+                )}
+                {working && (
+                  <div
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progress}
+                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    className="w-full h-3 rounded-full bg-[var(--studio-border)] overflow-hidden"
+                  >
+                    <div
+                      className="h-full rounded-full bg-[var(--studio-accent)] transition-[width] duration-300"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                )}
+                {working && (
+                  <span className="text-sm font-mono text-[var(--studio-text-strong)]">{progress}%</span>
                 )}
                 <span dir="auto" className="text-xs text-[var(--studio-text)] break-words max-w-full">
                   {busyMessage}
