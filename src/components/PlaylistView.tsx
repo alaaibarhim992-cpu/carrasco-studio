@@ -550,10 +550,18 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
   const trackHeaderWidthPx = viewport.isCompactLandscape ? 176 : viewport.width < 640 ? 140 : 196;
 
   const lastAutoScrollKeyRef = useRef<string>('');
+  const previousSelectedClipRef = useRef<string | null>(null);
   useEffect(() => {
     const trackId = project.selectedTrackId;
     if (!trackId) return;
     const key = `${trackId}|${project.selectedClipId ?? ''}|${project.tracks.length}`;
+    const previousId = previousSelectedClipRef.current;
+    previousSelectedClipRef.current = project.selectedClipId ?? null;
+    // Deleting a clip must leave the view where the person is working.
+    if (previousId && !project.clips.some((c) => c.id === previousId)) {
+      lastAutoScrollKeyRef.current = key;
+      return;
+    }
     if (lastAutoScrollKeyRef.current === key) return;
 
     const raf = requestAnimationFrame(() => {
@@ -629,7 +637,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
     setPxPerBeat((z) => Math.max(24, Math.min(112, Math.round(z * factor))));
   });
 
-  const minBeats = Math.max(
+  // The timeline does not get shorter while open, so removing the last clip cannot pull the view back.
+  const widestRef = useRef({ projectId: project.id, beats: 0 });
+  const neededBeats = Math.max(
     32,
     Math.ceil(
       project.clips.reduce((m, c) => Math.max(m, c.startBeat + c.durationBeats), 16) / 4
@@ -637,6 +647,9 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
       4 +
       8
   );
+  if (widestRef.current.projectId !== project.id) widestRef.current = { projectId: project.id, beats: 0 };
+  widestRef.current.beats = Math.max(widestRef.current.beats, neededBeats);
+  const minBeats = widestRef.current.beats;
   const { displayBeats: totalBeats, gridWidthPx: timelineWidthPx } = computePianoGridDimensions(
     minBeats,
     pxPerBeat,

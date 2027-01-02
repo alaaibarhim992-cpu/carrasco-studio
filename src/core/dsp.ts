@@ -1017,7 +1017,8 @@ export function normalizeProjectState(raw: Partial<ProjectState>): ProjectState 
     punchInBeat: typeof raw.punchInBeat === 'number' ? raw.punchInBeat : 4,
     punchOutBeat: typeof raw.punchOutBeat === 'number' ? raw.punchOutBeat : 12,
     selectedTrackId: raw.selectedTrackId ?? tracks[0]?.id ?? '',
-    selectedClipId: raw.selectedClipId ?? raw.clips?.[0]?.id ?? null,
+    // null means the person has nothing selected (for example after deleting); keep it that way.
+    selectedClipId: raw.selectedClipId === null ? null : raw.selectedClipId ?? raw.clips?.[0]?.id ?? null,
     activePatternId: raw.activePatternId ?? patterns[0]?.id ?? '',
     masterVolume: typeof raw.masterVolume === 'number' ? raw.masterVolume : 0.92,
     masterEffects: normalizeInsertChain(
