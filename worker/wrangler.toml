@@ -3,14 +3,11 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# Daily number of AI songs (all devices together). Each full song costs about $0.08.
-[vars]
-SONG_DAILY_LIMIT = "3"
-
-[[durable_objects.bindings]]
-name = "SONG_LIMIT"
-class_name = "SongLimit"
-
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SongLimit"]
+
+# Removes the storage of the deleted song feature.
+[[migrations]]
+tag = "v2"
+deleted_classes = ["SongLimit"]

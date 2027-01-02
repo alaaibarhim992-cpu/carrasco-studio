@@ -744,7 +744,42 @@ async function startServer() {
     }
   });
 
-  app.post('/api/ai/assist', async (req, res) => {
+  app.post('/api/ai/lyrics', async (req, res) => {
+    const body = req.body ?? {};
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const mode = ['write', 'rhyme', 'continue'].includes(String(body.mode)) ? body.mode : 'write';
+    if (!text || text.length > 3000) {
+      res.status(400).json({ ok: false, code: 'invalid' });
+      return;
+    }
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({ ok: false, code: 'unavailable' });
+      return;
+    }
+    const task = {
+      write: 'Write a verse and a chorus about the idea the user gives.',
+      rhyme: 'Suggest 15 words or short phrases that rhyme with the word or line the user gives.',
+      continue: 'Continue the lyrics the user started with 4 to 8 new lines, keeping their rhyme and rhythm.',
+    }[mode as 'write' | 'rhyme' | 'continue'];
+    const dialect = body.dialect === 'fusha' ? 'Modern Standard Arabic' : body.dialect === 'english' ? 'English' : 'Egyptian Arabic';
+    try {
+      const response = await withGeminiRetry(() => ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: text,
+        config: {
+          systemInstruction: `You are a songwriting assistant. ${task} Write in ${dialect}. Style: ${String(body.style ?? '').slice(0, 60)}. Write only new, original words, never lines from existing songs. Reply with plain text only, no markdown.`,
+          temperature: 1,
+        },
+      }));
+      res.json({ ok: true, text: response.text });
+    } catch (err) {
+      const info = extractGeminiError(err);
+      res.status(info.status).json({ ok: false, code: info.code });
+    }
+  });
+  
+app.post('/api/ai/assist', async (req, res) => {
     const body = (req.body ?? {}) as {
       prompt?: string;
       messages?: Array<{ role?: string; text?: string }>;

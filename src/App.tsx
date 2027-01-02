@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LyricsAssistant } from './components/LyricsAssistant';
 import {
   Activity,
   AudioLines,
@@ -8,8 +9,8 @@ import {
   Home,
   Layers,
   Mic,
+  PenLine,
   MoreHorizontal,
-  Music,
   Music2,
   createLucideIcon,
   RotateCw,
@@ -23,7 +24,6 @@ import {
 import { AIAssistantView } from './components/AIAssistantView';
 import { AIAudioToolsView } from './components/AIAudioToolsView';
 import { AIBeatMakerPanel } from './components/AIBeatMakerPanel';
-import { SongStudio } from './components/SongStudio';
 import { DashboardTargetTab, DashboardView } from './components/DashboardView';
 import { EffectPluginWindow } from './components/EffectPluginWindow';
 import { ScreenErrorBoundary } from './components/ErrorBoundary';
@@ -148,10 +148,10 @@ const Piano = createLucideIcon('PianoRoll', [
   ['path', { d: 'M16.5 14v4', key: 'k3' }],
 ]);
 
-type ActiveTab = 'dashboard' | 'ai-song' | DashboardTargetTab;
+type ActiveTab = 'dashboard' | 'ai-lyrics' | DashboardTargetTab;
 
 function resolveTab(value: string): ActiveTab {
-  if (value.replace(/^#\/?/, '').trim().toLowerCase() === 'ai-song') return 'ai-song';
+  if (value.replace(/^#\/?/, '').trim().toLowerCase() === 'ai-lyrics') return 'ai-lyrics';
   return resolveWorkspaceTabRoute(value) as ActiveTab;
 }
 
@@ -2574,7 +2574,7 @@ export function App() {
       setActiveTab('library');
       return;
     }
-    audioEngine.setActiveScreen(activeTab === 'ai-song' ? 'ai-beatmaker' : activeTab);
+    audioEngine.setActiveScreen(activeTab === 'ai-lyrics' ? 'ai-assistant' : activeTab);
   }, [activeTab]);
 
   useEffect(() => {
@@ -2588,7 +2588,7 @@ export function App() {
   }, []);
 
   const dawNavItems: Array<{
-    id: DashboardTargetTab;
+    id: DashboardTargetTab | 'ai-lyrics';
     label: string;
     labelAr: string;
     icon: React.ComponentType<{ className?: string }>;
@@ -2605,7 +2605,7 @@ export function App() {
   ];
 
   const aiNavItems: Array<{
-    id: DashboardTargetTab | 'ai-song';
+    id: DashboardTargetTab;
     label: string;
     labelAr: string;
     badge: string;
@@ -2613,7 +2613,7 @@ export function App() {
   }> = [
     { id: 'ai-assistant', label: 'AI Assistant', labelAr: '\u0627\u0644\u0645\u0633\u0627\u0639\u062f \u0627\u0644\u0630\u0643\u064a', badge: 'AI', icon: Bot },
     { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0627\u0644\u0628\u064a\u062a', badge: 'AI', icon: Wand2 },
-    { id: 'ai-song', label: 'AI Singer', labelAr: 'المغني الذكي', badge: 'AI', icon: Music },
+    { id: 'ai-lyrics', label: 'Lyrics', labelAr: 'الكلمات', badge: 'AI', icon: PenLine },
     {
       id: 'ai-audio-tools',
       label: 'AI Audio Tools',
@@ -3659,15 +3659,9 @@ export function App() {
               />
             )}
 
-            {activeTab === 'ai-song' && (
-              <div
-                className="flex-1 h-full min-h-0 overflow-y-auto studio-scroll bg-[var(--studio-bg)] p-2 sm:p-3"
-                data-testid="ai-song-view"
-              >
-                <SongStudio
-                  lang={lang}
-                  onAddToProject={(file) => handleImportAudioFile(file, { createNewTrack: true, startBeat: 0 })}
-                />
+            {activeTab === 'ai-lyrics' && (
+              <div className="flex-1 h-full min-h-0 overflow-y-auto studio-scroll bg-[var(--studio-bg)] p-2 sm:p-3">
+                <LyricsAssistant lang={lang} />
               </div>
             )}
 
@@ -3874,7 +3868,7 @@ export function App() {
                   { id: 'mastering', label: 'Mastering', labelAr: '\u0627\u0644\u0645\u0627\u0633\u062a\u0631\u064a\u0646\u063a', icon: Activity },
                   { id: 'ai-assistant', label: 'AI Assistant', labelAr: '\u0645\u0633\u0627\u0639\u062f \u0627\u0644\u0630\u0643\u0627\u0621', icon: Bot },
                   { id: 'ai-beatmaker', label: 'AI Beat Maker', labelAr: '\u0635\u0627\u0646\u0639 \u0628\u064a\u062a\u0627\u062a AI', icon: Wand2 },
-                  { id: 'ai-song', label: 'AI Singer', labelAr: 'المغني الذكي', icon: Music },
+                  { id: 'ai-lyrics', label: 'AI Lyrics', labelAr: 'مساعد الكلمات', icon: PenLine },
                   { id: 'ai-audio-tools', label: 'AI Audio', labelAr: '\u0623\u062f\u0648\u0627\u062a \u0635\u0648\u062a AI', icon: AudioLines },
                   { id: 'settings', label: 'Settings', labelAr: '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', icon: Settings },
                 ] as const

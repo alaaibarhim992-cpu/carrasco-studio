@@ -134,79 +134,9 @@ async function handle(request, ctx) {
 }
 
 
-// ---------------- Songs (Google Lyria). Each generation is billed by Google, so there is a daily cap. ----------------
-export class SongLimit {
-  constructor(state) {
-    this.state = state;
-  }
-  async fetch(request) {
-    const { op, limit } = await request.json();
-    const day = new Date().toISOString().slice(0, 10);
-    let used = (await this.state.storage.get(day)) ?? 0;
-    let ok = true;
-    if (op === 'take') {
-      if (used >= limit) ok = false;
-      else await this.state.storage.put(day, ++used);
-    } else if (op === 'refund' && used > 0) {
-      await this.state.storage.put(day, --used);
-    }
-    return Response.json({ ok, used, limit, remaining: Math.max(0, limit - used) });
-  }
-}
-
-async function handleSong(request, env) {
-  const origin = request.headers.get('origin') ?? undefined;
-  const host = new URL(request.url).host;
-  const cors = {
-    'Access-Control-Allow-Origin': getCorsOrigin(origin, host),
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    Vary: 'Origin',
-  };
-  const reply = (body, status = 200) => Response.json(body, { status, headers: cors });
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-  if (!isAllowedAiOrigin(origin, host)) return reply({ ok: false, code: 'forbidden' }, 403);
-  if (!env.SONG_LIMIT) return reply({ ok: false, code: 'no_limit', error: 'Daily limit storage is not configured.' }, 503);
-
-  const limit = Math.max(0, Math.floor(Number(env.SONG_DAILY_LIMIT ?? 3)) || 0);
-  const counter = env.SONG_LIMIT.get(env.SONG_LIMIT.idFromName('global'));
-  const count = async (op) =>
-    (await counter.fetch('https://limit/', { method: 'POST', body: JSON.stringify({ op, limit }) })).json();
-
-  if (request.method === 'GET') return reply({ ...(await count('read')), ok: true });
-  if (request.method !== 'POST') return reply({ ok: false, code: 'invalid' }, 405);
-
-  const body = await request.json().catch(() => null);
-  const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
-  if (!prompt || prompt.length > 6000) return reply({ ok: false, code: 'invalid', error: 'Prompt is required (max 6000 characters).' }, 400);
-  const key = env.GEMINI_API_KEY?.trim();
-  if (!key) return reply({ ok: false, code: 'invalid_key', error: 'GEMINI_API_KEY is not set.' }, 503);
-
-  const taken = await count('take');
-  if (!taken.ok) return reply({ ok: false, code: 'daily_limit', remaining: 0, limit }, 429);
-
-  // A network failure here keeps the slot: Google may already have billed the song.
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ model: body.length === 'clip' ? 'lyria-3-clip-preview' : 'lyria-3.5', input: prompt }),
-  });
-  if (!res.ok) {
-    await count('refund');
-    const detail = (await res.text()).slice(0, 600);
-    console.log('Lyria error', res.status, detail);
-    return reply({ ok: false, code: 'google', status: res.status, error: detail }, 502);
-  }
-  // Pass the (large) audio JSON straight through without parsing it here.
-  return new Response(res.body, {
-    headers: { ...cors, 'Content-Type': 'application/json', 'X-Songs-Remaining': String(taken.remaining), 'Access-Control-Expose-Headers': 'X-Songs-Remaining' },
-  });
-}
-
 export default {
   async fetch(request, env, ctx) {
     Object.assign(process.env, env);
-    if (new URL(request.url).pathname === '/api/ai/song') return handleSong(request, env);
     if (!router) {
       router = createRouter();
     }
@@ -861,7 +791,42 @@ function registerRoutes(app) {
             }
         }
     });
-    app.post('/api/ai/assist', async (req, res) => {
+    app.post('/api/ai/lyrics', async (req, res) => {
+      const body = req.body ?? {};
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      const mode = ['write', 'rhyme', 'continue'].includes(body.mode) ? body.mode : 'write';
+      if (!text || text.length > 3000) {
+        res.status(400).json({ ok: false, code: 'invalid' });
+        return;
+      }
+      const ai = getGeminiClient();
+      if (!ai) {
+        res.status(503).json({ ok: false, code: 'unavailable' });
+        return;
+      }
+      const task = {
+        write: 'Write a verse and a chorus about the idea the user gives.',
+        rhyme: 'Suggest 15 words or short phrases that rhyme with the word or line the user gives.',
+        continue: 'Continue the lyrics the user started with 4 to 8 new lines, keeping their rhyme and rhythm.',
+      }[mode];
+      const dialect = body.dialect === 'fusha' ? 'Modern Standard Arabic' : body.dialect === 'english' ? 'English' : 'Egyptian Arabic';
+      try {
+        const response = await withGeminiRetry(() => ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: text,
+          config: {
+            systemInstruction: `You are a songwriting assistant. ${task} Write in ${dialect}. Style: ${String(body.style ?? '').slice(0, 60)}. Write only new, original words, never lines from existing songs. Reply with plain text only, no markdown.`,
+            temperature: 1,
+          },
+        }));
+        res.json({ ok: true, text: response.text });
+      } catch (err) {
+        const info = extractGeminiError(err);
+        res.status(info.status).json({ ok: false, code: info.code });
+      }
+    });
+    
+app.post('/api/ai/assist', async (req, res) => {
         const body = (req.body ?? {});
         const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
         const lang = body.uiLanguage === 'ar' ? 'ar' : 'en';
