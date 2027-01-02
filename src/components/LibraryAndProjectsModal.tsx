@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { loadFavorites, toggleFavorite } from '../core/favorites';
 import {
   Disc3,
   Download,
@@ -72,6 +73,20 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
 
   const genres = ['All', 'Trap', 'Drill', 'Boom Bap', 'Shaabi', 'Pop', 'R&B'];
   const [importError, setImportError] = useState('');
+  const [favorites, setFavorites] = useState(loadFavorites);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const matchesFavorite = (id: string) => !favoritesOnly || favorites.includes(id);
+  const star = (id: string) => (
+    <button
+      type="button"
+      aria-pressed={favorites.includes(id)}
+      aria-label={lang === 'ar' ? 'مفضلة' : 'Favorite'}
+      onClick={() => setFavorites((list) => toggleFavorite(list, id))}
+      className="h-8 w-8 shrink-0 text-base text-[var(--studio-accent)]"
+    >
+      {favorites.includes(id) ? '★' : '☆'}
+    </button>
+  );
   const [isDraggingAudio, setIsDraggingAudio] = useState(false);
   const dragDepthRef = useRef(0);
 
@@ -122,15 +137,15 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
   };
 
   const filteredKits = useMemo(
-    () => DRUM_KITS.filter((k) => matchesGenre(k.genre) && matchesQuery(k.name, k.genre)),
-    [genreFilter, normalizedQuery]
+    () => DRUM_KITS.filter((k) => matchesFavorite(k.id) && matchesGenre(k.genre) && matchesQuery(k.name, k.genre)),
+    [genreFilter, normalizedQuery, favorites, favoritesOnly]
   );
   const filteredLoops = useMemo(
     () =>
       MELODIC_LOOPS.filter(
-        (l) => matchesGenre(l.genre) && matchesQuery(l.name, l.genre, l.instrument)
+        (l) => matchesFavorite(l.id) && matchesGenre(l.genre) && matchesQuery(l.name, l.genre, l.instrument)
       ),
-    [genreFilter, normalizedQuery]
+    [genreFilter, normalizedQuery, favorites, favoritesOnly]
   );
   const filteredVocalPresets = useMemo(
     () => VOCAL_PRESETS.filter((vp) => matchesGenre(vp.genre) && matchesQuery(vp.name, vp.genre)),
@@ -369,6 +384,16 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
 
         {/* Genre Filter */}
         <div className="flex items-center gap-1.5 overflow-x-auto pt-0.5">
+          <button
+            type="button"
+            aria-pressed={favoritesOnly}
+            onClick={() => setFavoritesOnly((v) => !v)}
+            className={`shrink-0 h-7 px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap border border-[var(--studio-border)] ${
+              favoritesOnly ? 'bg-[var(--studio-secondary)] text-[var(--studio-accent-contrast)]' : 'text-[var(--studio-text-muted)]'
+            }`}
+          >
+            {lang === 'ar' ? '★ مفضلة الإيقاعات واللوبات' : '★ Favorite kits & loops'}
+          </button>
           {genres.map((g) => (
             <button
               key={g}
@@ -551,6 +576,7 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
+                              {star(kit.id)}
                               <button
                                 type="button"
                                 data-testid={`kit-audition-${kit.id}`}
@@ -609,6 +635,7 @@ export const SoundLibraryView: React.FC<SoundLibraryViewProps> = React.memo(({
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
+                              {star(loop.id)}
                               <button
                                 type="button"
                                 data-testid={`loop-audition-${loop.id}`}

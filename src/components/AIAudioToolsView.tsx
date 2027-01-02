@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { LiveAnalyzer } from './LiveAnalyzer';
 import {
   Activity,
   AudioLines,
@@ -213,6 +214,8 @@ export const AIAudioToolsView: React.FC<AIAudioToolsViewProps> = React.memo(({
       className="flex-1 h-full min-h-0 overflow-y-auto studio-scroll bg-[var(--studio-bg)] p-3 md:p-4 space-y-4"
       data-testid="ai-audio-tools-view"
     >
+      <LiveAnalyzer lang={lang} />
+
       {/* Header + File Selection */}
       <div className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -1087,6 +1087,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   { id: 'tpl-drill', name: 'Cairo Drill Session', genre: 'Drill', bpm: 142, kitId: 'kit-drill' },
   { id: 'tpl-shaabi', name: 'Mahraganat & Shaabi Hit', genre: 'Shaabi', bpm: 126, kitId: 'kit-shaabi' },
   { id: 'tpl-boombap', name: 'Dusty Boom Bap', genre: 'Boom Bap', bpm: 92, kitId: 'kit-boombap' },
+  { id: 'tpl-romantic', name: 'Romantic Ballad', genre: 'Romantic / Pop', bpm: 78, kitId: 'kit-rnb' },
   { id: 'tpl-rnb', name: 'Velvet R&B Vocal', genre: 'R&B / Pop', bpm: 104, kitId: 'kit-rnb' },
 ];
 
