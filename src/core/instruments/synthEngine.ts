@@ -456,7 +456,9 @@ function buildInstrumentVoiceGraph(
   const overlapScale = polyphonyOverlapCount > 1 ? 1 / Math.pow(polyphonyOverlapCount, 0.76) : 1;
   const targetPeak = Math.min(0.68, velCurve * masterHeadroom * (patch.gainTrim || 0.85) * overlapScale);
 
-  const cutoffVelScale = 0.72 + 0.35 * velNorm;
+  // Key tracking: higher notes open the filter a little, low notes stay warm.
+  const keyTrack = def.kind === 'pitched' ? Math.max(0.82, Math.min(1.35, Math.pow(freq / 261.63, 0.2))) : 1;
+  const cutoffVelScale = (0.72 + 0.35 * velNorm) * keyTrack;
   const cutoffScale =
     timbre?.cutoffHz !== undefined
       ? Math.max(0.04, Math.min(24, timbre.cutoffHz / Math.max(45, patch.baseCutoffHz)))
@@ -518,6 +520,14 @@ function buildInstrumentVoiceGraph(
       Math.max(45, baseCutoff),
       when + Math.max(0.02, patch.filterEnvDecaySec ?? 0.18)
     );
+  } else if (patch.method === 'piano-inharmonic') {
+    // Struck strings lose their brightness as they ring.
+    mainFilter.frequency.setValueAtTime(baseCutoff, when);
+    mainFilter.frequency.exponentialRampToValueAtTime(Math.max(45, baseCutoff * 0.45), when + Math.max(0.2, decaySec));
+  } else if (['bowed-strings', 'formant-wind', 'formant-brass'].includes(patch.method)) {
+    // Bow and breath: the tone opens up during the first moments of the note.
+    mainFilter.frequency.setValueAtTime(Math.max(45, baseCutoff * 0.55), when);
+    mainFilter.frequency.exponentialRampToValueAtTime(Math.max(45, baseCutoff), when + Math.max(0.05, attack * 2));
   } else {
     mainFilter.frequency.setValueAtTime(baseCutoff, when);
   }
@@ -623,6 +633,17 @@ function buildInstrumentVoiceGraph(
     mainOsc.frequency.setValueAtTime(freq, when);
     mainOsc.connect(mainFilter);
     mainOsc.start(when);
+
+    // Second, slightly detuned string, as on a real piano.
+    const unison = trackSrc(ctx.createOscillator());
+    unison.setPeriodicWave(wave);
+    unison.frequency.setValueAtTime(freq, when);
+    unison.detune.setValueAtTime(2.5, when);
+    const unisonGain = track(ctx.createGain());
+    unisonGain.gain.setValueAtTime(0.35, when);
+    unison.connect(unisonGain);
+    unisonGain.connect(mainFilter);
+    unison.start(when);
 
     // Real acoustic strings exhibit slight stretched upper-partial inharmonicity
     if (patch.inharmonicPartialRatio && patch.inharmonicPartialGain) {

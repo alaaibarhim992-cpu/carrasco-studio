@@ -7,6 +7,19 @@ export type SvgPrimitive =
   | { tag: 'line'; x1: number; y1: number; x2: number; y2: number; opacity?: number };
 
 export const INSTRUMENT_ICON_DEFS: Record<CanonicalInstrumentId, SvgPrimitive[]> = {
+  buzuq: [
+    { tag: 'path', d: 'M8 14a4 5 0 1 0 0.1 0z', fill: false },
+    { tag: 'path', d: 'M10 15L20 3M19 2l3 3', fill: false },
+  ],
+  santur: [
+    { tag: 'path', d: 'M7 6h10l5 12H2z', fill: false },
+    { tag: 'path', d: 'M6 10h12M5 14h14M9 6l-2 12M15 6l2 12', fill: false },
+  ],
+  mandolin: [
+    { tag: 'path', d: 'M9 10c4 3 6 11 0 11s-4-8 0-11z', fill: false },
+    { tag: 'path', d: 'M9 10V3h2', fill: false },
+    { tag: 'circle', cx: 9, cy: 15, r: 1.5 },
+  ],
   // =========================================================================
   // 1. KEYS (10)
   // =========================================================================

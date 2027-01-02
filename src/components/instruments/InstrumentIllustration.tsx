@@ -214,7 +214,7 @@ function draw(id: string): React.ReactNode {
     case 'sub-bass':
       return (
         <g fill={F}>
-          <path d="M24 32h112v42H24z" rx="5" opacity=".92"/>
+          <path d="M24 32h112v42H24z" opacity=".92"/>
           <circle cx="54" cy="53" r="16" opacity=".25"/>
           <circle cx="54" cy="53" r="10" fill="none" stroke={F} strokeWidth="4"/>
           <path d="M84 40v26m9-26v26m9-26v26m9-26v26" stroke={F} strokeWidth="3" opacity=".65"/>
@@ -340,7 +340,7 @@ function draw(id: string): React.ReactNode {
       return (
         <g fill={F}>
           <rect x="24" y="70" width="112" height="16" rx="2" opacity="0.9" />
-          {[[28,40,8],[40,28,10],[54,16,12],[70,10,14],[88,18,12],[104,30,10],[118,42,8]].map(([x,y,w]) => (
+          {([[28,40,8],[40,28,10],[54,16,12],[70,10,14],[88,18,12],[104,30,10],[118,42,8]] as Array<[number, number, number]>).map(([x,y,w]) => (
             <rect key={x} x={x} y={y} width={w} height={70 - y} rx="1.5" opacity="0.92" />
           ))}
         </g>
@@ -389,24 +389,8 @@ function draw(id: string): React.ReactNode {
         </g>
       );
 
-    case 'harmonium':
-      return (
-        <g fill={F}>
-          <rect x="24" y="28" width="112" height="44" rx="3" opacity="0.93" />
-          <rect x="48" y="16" width="64" height="14" rx="2" opacity="0.7" />
-          {[0,1,2,3,4,5,6,7,8,9].map((i) => (
-            <rect key={i} x={32 + i * 10} y="48" width="8" height="18" rx="0.5" opacity="0.9" />
-          ))}
-        </g>
-      );
-
     case 'violin':
-    case 'viola':
-      return violinLike(id === 'viola' ? 1.08 : 1);
-    case 'cello':
-      return violinLike(1.25, true);
-    case 'double-bass':
-      return violinLike(1.4, true);
+      return violinLike(1);
     case 'string-ensemble':
       return (
         <g fill={F}>
@@ -430,7 +414,6 @@ function draw(id: string): React.ReactNode {
       );
 
     case 'acoustic-guitar':
-    case 'nylon-guitar':
       return guitarDrawing('acoustic');
     case 'electric-guitar':
       return guitarDrawing('electric');
@@ -443,6 +426,33 @@ function draw(id: string): React.ReactNode {
     case 'oud':
       return guitarDrawing('oud');
 
+    case 'buzuq':
+      return (
+        <g fill={F}>
+          <ellipse cx="46" cy="70" rx="22" ry="19" opacity=".94"/>
+          <path d="M58 58l74-45" stroke={F} strokeWidth="5"/>
+          <path d="M128 10l14-6 4 7-13 9z"/>
+          <circle cx="46" cy="70" r="5" fill="#111" opacity=".45"/>
+        </g>
+      );
+    case 'santur':
+      return (
+        <g fill={F}>
+          <path d="M44 26h72l30 52H14z" opacity=".35"/>
+          {[36,46,56,66].map((y) => <path key={y} d={`M${62 - y / 2} ${y}H${98 + y / 2}`} stroke={F} strokeWidth="1.5"/>)}
+          <path d="M60 26L46 78M100 26l14 52" stroke={F} strokeWidth="4" strokeDasharray="4 6"/>
+          <path d="M50 16l22 20M110 16L88 36" stroke={F} strokeWidth="3" strokeLinecap="round"/>
+        </g>
+      );
+    case 'mandolin':
+      return (
+        <g fill={F}>
+          <path d="M72 40c22 14 32 54 8 54s-30-40-8-54z" opacity=".94"/>
+          <path d="M80 44V14" stroke={F} strokeWidth="7"/>
+          <path d="M74 4h12l-2 12h-8z"/>
+          <ellipse cx="78" cy="66" rx="5" ry="8" fill="#111" opacity=".45"/>
+        </g>
+      );
     case 'qanun':
       return (
         <g fill={F}>
@@ -452,37 +462,6 @@ function draw(id: string): React.ReactNode {
           ))}
         </g>
       );
-    case 'ney':
-    case 'flute':
-    case 'clarinet':
-    case 'oboe':
-    case 'bassoon':
-    case 'mizmar':
-      return windTube(id);
-    case 'tabla':
-    case 'darbuka':
-      return (
-        <g fill={F}>
-          <ellipse cx="80" cy="28" rx="32" ry="10" opacity="0.95" />
-          <path d="M48 28v36c0 14 14 22 32 22s32-8 32-22V28" opacity="0.88" />
-          <ellipse cx="80" cy="28" rx="20" ry="6" opacity="0.3" />
-        </g>
-      );
-    case 'daf':
-    case 'riq':
-      return (
-        <g fill={F}>
-          <circle cx="80" cy="50" r="36" fill="none" stroke={F} strokeWidth="7" opacity="0.95" />
-          <circle cx="80" cy="50" r="26" opacity="0.18" />
-          {id === 'riq' && Array.from({ length: 8 }).map((_, i) => {
-            const a = (i / 8) * Math.PI * 2;
-            return <circle key={i} cx={80 + Math.cos(a) * 36} cy={50 + Math.sin(a) * 36} r="3.2" opacity="0.75" />;
-          })}
-        </g>
-      );
-    case 'plucks':
-      return guitarDrawing('acoustic');
-
     case 'saxophone':
       return (
         <g fill={F}>
@@ -500,10 +479,6 @@ function draw(id: string): React.ReactNode {
           <rect x="114" y="26" width="5" height="32" rx="2" opacity="0.7" />
         </g>
       );
-    case 'trumpet':
-      return brassHorn(false);
-    case 'trombone':
-      return brassHorn(true);
     case 'tuba':
       return (
         <g fill={F}>
@@ -528,18 +503,6 @@ function draw(id: string): React.ReactNode {
         </g>
       );
 
-    case 'xylophone':
-    case 'marimba':
-    case 'vibraphone':
-    case 'glockenspiel':
-      return (
-        <g fill={F}>
-          {[0,1,2,3,4,5,6,7,8,9].map((i) => (
-            <rect key={i} x={22 + i * 12} y={24 + (i % 2) * 3} width="10" height={42 - i * 2.2} rx="1.5" opacity={0.95 - i * 0.03} />
-          ))}
-          <rect x="18" y="72" width="124" height="5" rx="1" opacity="0.4" />
-        </g>
-      );
     case 'tubular-bells':
       return (
         <g fill={F}>
@@ -608,46 +571,6 @@ function draw(id: string): React.ReactNode {
           <circle cx="80" cy="50" r="36" opacity="0.9" />
           <circle cx="80" cy="50" r="22" opacity="0.3" />
           <circle cx="80" cy="50" r="8" opacity="0.55" />
-        </g>
-      );
-
-    case 'analog-lead':
-    case 'super-saw':
-    case 'pluck':
-    case 'warm-pad':
-    case 'velvet-pad':
-    case 'fm-bell':
-    case 'arp':
-    case 'theremin':
-    case 'choir':
-      return (
-        <g fill={F}>
-          <rect x="24" y="20" width="112" height="56" rx="6" opacity="0.92" />
-          <rect x="34" y="28" width="48" height="24" rx="2" opacity="0.3" />
-          <path d="M38 40c4-8 8 8 12 0s8 8 12 0 8 8 12 0" stroke={F} strokeWidth="1.8" fill="none" opacity="0.7" />
-          {[0,1,2,3].map((i) => (
-            <circle key={i} cx={100} cy={32 + i * 10} r="4" opacity="0.75" />
-          ))}
-          <rect x="34" y="58" width="92" height="10" rx="1" opacity="0.45" />
-          {id === 'theremin' && (
-            <>
-              <rect x="40" y="10" width="3" height="12" opacity="0.85" />
-              <rect x="128" y="44" width="20" height="3" opacity="0.85" />
-            </>
-          )}
-        </g>
-      );
-    case '808-sub':
-    case 'sub-bass':
-    case 'bass':
-      return (
-        <g fill={F}>
-          <rect x="28" y="24" width="104" height="48" rx="5" opacity="0.93" />
-          <circle cx="60" cy="48" r="16" opacity="0.35" />
-          <circle cx="60" cy="48" r="7" opacity="0.7" />
-          {[0,1,2].map((i) => (
-            <rect key={i} x={92} y={34 + i * 12} width={28 - i * 4} height="5" rx="1" opacity="0.55" />
-          ))}
         </g>
       );
 
@@ -729,23 +652,6 @@ function guitarDrawing(kind: 'acoustic' | 'electric' | 'bass' | 'banjo' | 'uke' 
       <rect x={isBass ? 60 : 61} y={8} width={isBass ? 8 : 6} height={isUke ? 28 : 36} rx="1.5" opacity="0.95" />
       <path d={isBass ? 'M56 4h16l2 10H54z' : isUke ? 'M58 4h12l1 8H57z' : 'M56 2h16c2 0 4 2 3 5l-2 6H57l-2-6c-1-3 1-5 1-5z'} opacity="0.9" />
       <rect x="56" y={isOud ? 72 : 70} width="16" height="4" rx="1" opacity="0.55" />
-    </g>
-  );
-}
-
-function windTube(id: string) {
-  const thick = id === 'bassoon' ? 12 : id === 'clarinet' || id === 'oboe' ? 8 : 6;
-  return (
-    <g fill={F}>
-      <rect x="20" y={50 - thick / 2} width="110" height={thick} rx={thick / 2} opacity="0.95" />
-      {[0,1,2,3,4,5].map((i) => (
-        <circle key={i} cx={40 + i * 14} cy="50" r="2.2" opacity="0.4" />
-      ))}
-      {(id === 'clarinet' || id === 'oboe' || id === 'mizmar') ? (
-        <path d="M20 50 L8 62 L20 56Z" opacity="0.9" />
-      ) : (
-        <ellipse cx="20" cy="50" rx="5" ry={thick / 2 + 1} opacity="0.7" />
-      )}
     </g>
   );
 }

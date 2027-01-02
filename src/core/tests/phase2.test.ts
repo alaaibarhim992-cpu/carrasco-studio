@@ -28,8 +28,8 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-test('Every instrument in INSTRUMENT_REGISTRY (66) has a unique geometric SVG icon signature', () => {
-  assert.equal(INSTRUMENT_REGISTRY.length, 66);
+test('Every instrument in INSTRUMENT_REGISTRY (69) has a unique geometric SVG icon signature', () => {
+  assert.equal(INSTRUMENT_REGISTRY.length, 69);
   const signatures = new Set<string>();
 
   for (const def of INSTRUMENT_REGISTRY) {
@@ -42,7 +42,7 @@ test('Every instrument in INSTRUMENT_REGISTRY (66) has a unique geometric SVG ic
     signatures.add(sig);
   }
 
-  assert.equal(signatures.size, 66);
+  assert.equal(signatures.size, 69);
 });
 
 test('Arabic and English search normalization handles tashkeel, hamza, taa marbuta, and category matching', () => {
@@ -71,12 +71,12 @@ test('Arabic and English search normalization handles tashkeel, hamza, taa marbu
   assert.ok(!matchesInstrumentQuery(trumpet, 'drum-kit-xyz'));
 });
 
-test('Category counts sum strictly to 66 instruments', () => {
+test('Category counts sum strictly to 69 instruments', () => {
   const sum = INSTRUMENT_CATEGORIES.reduce(
     (acc, cat) => acc + INSTRUMENT_REGISTRY.filter((d) => d.category === cat.id).length,
     0
   );
-  assert.equal(sum, 66);
+  assert.equal(sum, 69);
 });
 
 test('Favorites toggle and Recent MRU strip persist in storage with max 8 deduped entries', () => {

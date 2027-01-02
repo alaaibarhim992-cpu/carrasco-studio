@@ -86,6 +86,9 @@ export type CanonicalInstrumentId =
   // Eastern (9 including preserved plucks)
   | 'oud'
   | 'qanun'
+  | 'buzuq'
+  | 'santur'
+  | 'mandolin'
   | 'ney'
   | 'mizmar'
   | 'tabla'
