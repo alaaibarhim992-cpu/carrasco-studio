@@ -1,3 +1,4 @@
+import { automationClipsFor, scheduleAutomation } from './automation';
 import { renderInSegments, renderScheduled, type SegmentEvent, type TimedEvent } from './offlineScheduler';
 import {
   applyMidSideWidth,
@@ -3025,29 +3026,22 @@ export class CarrascoAudioEngine {
       const node = this.trackBusNodes.get(t.id);
       if (!node) continue;
       const audible = isTrackAudibleInMix(t, project.tracks, project.busMutes, project.busSolos);
-      const autoClip = project.clips.find(
+      const activeAuto = automationClipsFor(project.clips, project.tracks, t.id).filter(
         (c) =>
-          c.trackId === t.id &&
-          c.type === 'automation' &&
           this.playheadBeat >= c.startBeat &&
           this.playheadBeat <= c.startBeat + c.durationBeats
       );
       let volMul = 1;
-      let panOffset = 0;
-      if (autoClip && this.isPlaying) {
-        const val = sampleAutomationValue(autoClip.automationPoints, this.playheadBeat - autoClip.startBeat, 1);
-        if (autoClip.automationTarget === 'pan') {
-          panOffset = val * 2 - 1;
-        } else {
-          volMul = val;
+      let panValue = t.pan;
+      if (this.isPlaying) {
+        for (const clip of activeAuto) {
+          const val = sampleAutomationValue(clip.automationPoints, this.playheadBeat - clip.startBeat, 1);
+          if (clip.automationTarget === 'pan') panValue = val * 2 - 1;
+          else volMul = val;
         }
       }
       node.fader.gain.setTargetAtTime(audible ? t.volume * volMul : 0, now, 0.015);
-      node.pan.pan.setTargetAtTime(
-        Math.max(-1, Math.min(1, autoClip?.automationTarget === 'pan' && this.isPlaying ? panOffset : t.pan)),
-        now,
-        0.015
-      );
+      node.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, panValue)), now, 0.015);
       node.sendRev.gain.setTargetAtTime(audible ? t.sendReverb : 0, now, 0.015);
       node.sendDly.gain.setTargetAtTime(audible ? t.sendDelay : 0, now, 0.015);
     }
@@ -5322,20 +5316,10 @@ export class CarrascoAudioEngine {
         fader.gain.value = track.volume;
         const pan = busOff.createStereoPanner();
         pan.pan.value = track.pan;
-        const autoClips = project.clips.filter((c) => c.trackId === track.id && c.type === 'automation');
-        for (const ac of autoClips) {
-          const pts = [...(ac.automationPoints ?? [])].sort((a, b) => a.beat - b.beat);
-          for (const pt of pts) {
-            const tSec = (ac.startBeat + pt.beat) * secPerBeat;
-            if (tSec < totalDurationSec) {
-              if (ac.automationTarget === 'pan') {
-                pan.pan.linearRampToValueAtTime(pt.value * 2 - 1, tSec);
-              } else {
-                fader.gain.linearRampToValueAtTime(track.volume * pt.value, tSec);
-              }
-            }
-          }
-        }
+        scheduleAutomation(
+          automationClipsFor(project.clips, project.tracks, track.id),
+          fader.gain, pan.pan, track.volume, track.pan, secPerBeat, totalDurationSec
+        );
         src.connect(fader);
         fader.connect(pan);
         pan.connect(busOff.destination);
@@ -5418,20 +5402,10 @@ export class CarrascoAudioEngine {
       pan.pan.value = track.pan;
 
       // Apply automation clips for this track if present
-      const autoClips = project.clips.filter((c) => c.trackId === track.id && c.type === 'automation');
-      for (const ac of autoClips) {
-        const pts = [...(ac.automationPoints ?? [])].sort((a, b) => a.beat - b.beat);
-        for (const pt of pts) {
-          const tSec = (ac.startBeat + pt.beat) * secPerBeat;
-          if (tSec < totalDurationSec) {
-            if (ac.automationTarget === 'pan') {
-              pan.pan.linearRampToValueAtTime(pt.value * 2 - 1, tSec);
-            } else {
-              fader.gain.linearRampToValueAtTime(track.volume * pt.value, tSec);
-            }
-          }
-        }
-      }
+      scheduleAutomation(
+        automationClipsFor(project.clips, project.tracks, track.id),
+        fader.gain, pan.pan, track.volume, track.pan, secPerBeat, totalDurationSec
+      );
 
       src.connect(fader);
       fader.connect(pan);

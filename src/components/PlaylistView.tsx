@@ -1,3 +1,4 @@
+import { automationTargetTrack } from '../core/automation';
 import { DRUM_KITS } from '../core/presets';
 import { cloneLaneVoiceSpec } from '../core/instruments/drumKitVoices';
 import type { DrumLane, DrumSampleType } from '../core/types';
@@ -2072,6 +2073,12 @@ export const PlaylistView: React.FC<PlaylistViewProps> = React.memo(({
                               </svg>
                             );
                           })()}
+
+                          {clip.type === 'automation' && (
+                            <span className="absolute top-0.5 left-1 z-10 pointer-events-none text-[9px] font-semibold text-[var(--studio-text-strong)]">
+                              {clip.automationTarget === 'pan' ? 'Pan' : 'Volume'} → {automationTargetTrack(clip, project.tracks)?.name ?? '—'}
+                            </span>
+                          )}
 
                           {clip.type === 'automation' && (
                             <svg
