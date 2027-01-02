@@ -6,6 +6,11 @@ on:
       - main
   workflow_dispatch:
 
+# one Android build at a time, so two runs never edit the release together
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
