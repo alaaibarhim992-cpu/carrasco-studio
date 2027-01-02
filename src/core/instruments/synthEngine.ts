@@ -11,6 +11,8 @@ import {
 } from './registry';
 import { audioDiagnostics } from '../audioDiagnostics';
 
+import { applyFamilyControls } from './familyControls';
+
 export interface SynthEngineTrackParams {
   cutoff?: number;
   cutoffHz?: number;
@@ -19,6 +21,8 @@ export interface SynthEngineTrackParams {
   detune?: number;
   volume?: number;
   reverbSend?: number;
+  toneA?: number;
+  toneB?: number;
 }
 
 export interface ScheduledAudioHandle {
@@ -444,7 +448,7 @@ function buildInstrumentVoiceGraph(
 ): BuiltVoiceGraph {
   const canonicalId = resolveInstrumentId(instrumentId);
   const def = getInstrumentDefinition(canonicalId);
-  const patch = createInstrumentPatch(canonicalId);
+  const patch = applyFamilyControls(createInstrumentPatch(canonicalId), timbre?.toneA, timbre?.toneB);
   // A fraction (e.g. 62.5) is a quarter tone: clamp the whole note, then add the fraction back.
   const wholeMidi = Math.floor(midiPitch);
   const clampedMidi = clampMidiToInstrumentRange(canonicalId, wholeMidi);

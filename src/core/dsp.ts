@@ -982,6 +982,10 @@ export function normalizeProjectState(raw: Partial<ProjectState>): ProjectState 
         if (typeof entry.reverbSend === 'number' && Number.isFinite(entry.reverbSend)) {
           clean.reverbSend = Math.max(0, Math.min(1, entry.reverbSend));
         }
+        for (const key of ['toneA', 'toneB'] as const) {
+          const v = entry[key];
+          if (typeof v === 'number' && Number.isFinite(v)) clean[key] = Math.max(-1, Math.min(1, v));
+        }
         if (Object.keys(clean).length > 0) {
           acc[canonical] = clean;
         }

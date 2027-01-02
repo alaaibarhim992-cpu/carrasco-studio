@@ -14,6 +14,7 @@ import {
   INSTRUMENT_CATEGORIES,
 } from '../../core/instruments/registry';
 import { InstrumentSvgIcon } from './InstrumentIcons';
+import { getFamilyControls } from '../../core/instruments/familyControls';
 import { VirtualKeyboard } from './VirtualKeyboard';
 import { getInstrumentPresets } from '../../core/instruments/presets';
 
@@ -310,7 +311,7 @@ export const InstrumentControlPanel: React.FC<InstrumentControlPanelProps> = ({
         </div>
       )}
 
-      {/* 5 Precision Studio Controls */}
+      {/* Precision Studio Controls */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[10px] text-[var(--studio-text-muted)]">
           <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider">
@@ -384,6 +385,26 @@ export const InstrumentControlPanel: React.FC<InstrumentControlPanelProps> = ({
             onChange={(v) => onUpdateControl({ release: v })}
             onReset={() => onResetControl('release')}
           />
+
+          {!isDrumTrack &&
+            getFamilyControls(instrumentId).map(({ key, labelEn, labelAr, min }) => (
+              <ParamSliderCard
+                key={`${instrumentId}-${key}`}
+                testId={`ctrl-${key}`}
+                label={lang === 'ar' ? labelAr : labelEn}
+                valueText={`${controls[key] > 0 ? '+' : ''}${Math.round(controls[key] * 100)}%`}
+                min={min}
+                max={1}
+                step={0.05}
+                value={controls[key]}
+                defaultValue={0}
+                isCustomized={controls[key] !== 0}
+                resetHint={resetHint}
+                compact={compact}
+                onChange={(v) => onUpdateControl({ [key]: v })}
+                onReset={() => onResetControl(key)}
+              />
+            ))}
 
           <div className={compact ? 'col-span-2' : 'sm:col-span-2'}>
             <ParamSliderCard

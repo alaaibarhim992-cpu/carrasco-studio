@@ -68,12 +68,16 @@ export interface ResolvedInstrumentControls {
   release: number;
   cutoff: number;
   reverbSend: number;
+  toneA: number;
+  toneB: number;
   defaults: {
     volume: number;
     attack: number;
     release: number;
     cutoff: number;
     reverbSend: number;
+    toneA: number;
+    toneB: number;
   };
   isModified: boolean;
 }
@@ -86,6 +90,8 @@ export function getInstrumentControlDefaults(id: InstrumentId | string): Resolve
     release: Math.max(0.02, Math.min(2.5, def.defaultRelease)),
     cutoff: Math.max(120, Math.min(18000, def.defaultCutoffHz)),
     reverbSend: 0,
+    toneA: 0,
+    toneB: 0,
   };
 }
 
@@ -110,7 +116,12 @@ export function resolveInstrumentControls(
       ? Math.max(0, Math.min(1, stored.reverbSend))
       : defaults.reverbSend;
 
+  const toneA = Math.max(-1, Math.min(1, stored?.toneA ?? 0));
+  const toneB = Math.max(-1, Math.min(1, stored?.toneB ?? 0));
+
   const isModified =
+    toneA !== 0 ||
+    toneB !== 0 ||
     Math.abs(volume - defaults.volume) > 0.005 ||
     Math.abs(attack - defaults.attack) > 0.0008 ||
     Math.abs(release - defaults.release) > 0.002 ||
@@ -123,6 +134,8 @@ export function resolveInstrumentControls(
     release,
     cutoff,
     reverbSend,
+    toneA,
+    toneB,
     defaults,
     isModified,
   };
@@ -151,6 +164,11 @@ export function applyControlPatchToSettings(
   }
   if (typeof merged.reverbSend === 'number' && Math.abs(merged.reverbSend - defaults.reverbSend) > 0.004) {
     clean.reverbSend = Number(Math.max(0, Math.min(1, merged.reverbSend)).toFixed(3));
+  }
+
+  for (const key of ['toneA', 'toneB'] as const) {
+    const v = merged[key];
+    if (typeof v === 'number' && Math.abs(v) > 0.01) clean[key] = Number(Math.max(-1, Math.min(1, v)).toFixed(2));
   }
 
   return Object.keys(clean).length > 0 ? clean : undefined;

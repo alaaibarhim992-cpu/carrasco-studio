@@ -23,7 +23,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export interface InstrumentPreset {
   nameEn: string;
   nameAr: string;
-  settings: Required<Omit<InstrumentControlSettings, 'volume'>>;
+  settings: Required<Omit<InstrumentControlSettings, 'volume' | 'toneA' | 'toneB'>>;
 }
 
 /** Ready sounds for one instrument, built on top of its own defaults. Volume is left to the user. */

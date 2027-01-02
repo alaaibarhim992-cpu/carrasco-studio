@@ -441,6 +441,8 @@ export interface InstrumentControlSettings {
   release?: number;
   cutoff?: number;
   reverbSend?: number;
+  toneA?: number;
+  toneB?: number;
 }
 
 export interface ProjectState {

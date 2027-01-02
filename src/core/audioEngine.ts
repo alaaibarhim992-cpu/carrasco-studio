@@ -2036,6 +2036,8 @@ export function resolveEffectiveSynthParams(
     release,
     detune: track?.synthDetune,
     reverbSend: inst?.reverbSend ?? 0,
+    toneA: inst?.toneA,
+    toneB: inst?.toneB,
   };
 }
 
