@@ -759,7 +759,7 @@ async function startServer() {
     }
     const task = {
       write: 'Write a verse and a chorus about the idea the user gives.',
-      rhyme: 'Suggest 15 words or short phrases that rhyme with the word or line the user gives.',
+      rhyme: 'Give up to 12 real, common words that truly rhyme with the last word the user gives: they must end with the same final sounds, including the consonant before the last vowel (for شوقي only words ending in وقي, such as ذوقي and فوقي). A shared last letter alone is not a rhyme. Give fewer words rather than weak ones. Put them all on one line separated by commas, with no introduction.',
       continue: 'Continue the lyrics the user started with 4 to 8 new lines, keeping their rhyme and rhythm.',
     }[mode as 'write' | 'rhyme' | 'continue'];
     const dialect = body.dialect === 'fusha' ? 'Modern Standard Arabic' : body.dialect === 'english' ? 'English' : 'Egyptian Arabic';
