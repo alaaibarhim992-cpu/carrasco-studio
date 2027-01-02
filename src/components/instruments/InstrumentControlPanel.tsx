@@ -15,6 +15,7 @@ import {
 } from '../../core/instruments/registry';
 import { InstrumentSvgIcon } from './InstrumentIcons';
 import { VirtualKeyboard } from './VirtualKeyboard';
+import { getInstrumentPresets } from '../../core/instruments/presets';
 
 interface InstrumentControlPanelProps {
   instrumentId: CanonicalInstrumentId;
@@ -281,6 +282,33 @@ export const InstrumentControlPanel: React.FC<InstrumentControlPanelProps> = ({
           )}
         </div>
       </div>
+
+      {!isDrumTrack && (
+        <div data-testid="instrument-presets" className="flex flex-wrap gap-1.5">
+          {getInstrumentPresets(instrumentId).map(({ nameEn, nameAr, settings }) => {
+            const active =
+              Math.abs(controls.cutoff - settings.cutoff) <= 5 &&
+              Math.abs(controls.attack - settings.attack) <= 0.001 &&
+              Math.abs(controls.release - settings.release) <= 0.003 &&
+              Math.abs(controls.reverbSend - settings.reverbSend) <= 0.005;
+            return (
+              <button
+                key={nameEn}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onUpdateControl(settings)}
+                className={`min-h-8 px-3 rounded-lg border text-xs font-semibold text-[var(--studio-text-strong)] ${
+                  active
+                    ? 'border-[var(--cat-color)] bg-[var(--cat-tint)]'
+                    : 'border-[var(--inst-border)] bg-[var(--inst-surface-subtle)]'
+                }`}
+              >
+                {lang === 'ar' ? nameAr : nameEn}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* 5 Precision Studio Controls */}
       <div className="space-y-1.5">
