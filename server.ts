@@ -779,6 +779,45 @@ async function startServer() {
     }
   });
   
+app.post('/api/ai/melody', async (req, res) => {
+  const body = req.body ?? {};
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 500) : '';
+  if (!prompt) {
+    res.status(400).json({ ok: false, code: 'invalid' });
+    return;
+  }
+  const ai = getGeminiClient();
+  if (!ai) {
+    res.status(503).json({ ok: false, code: 'unavailable' });
+    return;
+  }
+  const request = JSON.stringify({
+    idea: prompt,
+    key: String(body.key ?? '').slice(0, 40),
+    instrument: String(body.instrument ?? '').slice(0, 40),
+    bpm: Number(body.bpm) || 120,
+    totalBeats: Number(body.totalBeats) || 16,
+    startAtBeat: Number(body.startAtBeat) || 0,
+    existingNotes: Array.isArray(body.notes) ? body.notes.slice(-64) : [],
+  });
+  try {
+    const response = await withGeminiRetry(() => ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: request,
+      config: {
+        systemInstruction: 'You are a melody composer. Write one original, singable monophonic melody for the idea, in the given key, in a comfortable range for the instrument, from startAtBeat up to totalBeats. If existingNotes are given, continue them naturally. Never copy a known song. Reply only with JSON: {"notes":[{"pitch":MIDI number,"start":beat,"duration":beats,"velocity":1-127}]}.',
+        responseMimeType: 'application/json',
+        temperature: 0.9,
+      },
+    }));
+    const parsed = JSON.parse(response.text);
+    res.json({ ok: true, notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 256) : [] });
+  } catch (err) {
+    const info = extractGeminiError(err);
+    res.status(info.status).json({ ok: false, code: info.code });
+  }
+});
+
 app.post('/api/ai/assist', async (req, res) => {
     const body = (req.body ?? {}) as {
       prompt?: string;

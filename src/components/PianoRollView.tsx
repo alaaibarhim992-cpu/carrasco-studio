@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { PianoAssistant } from './PianoAssistant';
 import { AIPianoRollTheoryBar } from './AIPianoRollTheoryBar';
+import { AIMelodyBox } from './AIMelodyBox';
 import { audioEngine } from '../core/audioEngine';
 import { useLivePlayhead } from '../core/useAudioTelemetry';
 import {
@@ -1883,6 +1884,20 @@ export const PianoRollView: React.FC<PianoRollViewProps> = React.memo(({
                   </span>
                 </div>
               </div>
+            )}
+
+            {activeClip && (
+              <AIMelodyBox
+                key={activeClip.id}
+                lang={lang}
+                notes={notes}
+                totalBeats={totalBeats}
+                bpm={project.bpm}
+                scaleRoot={scaleRoot}
+                scaleId={scaleId}
+                instrument={String(activeTrack?.instrument ?? '')}
+                onChange={(next) => onUpdateClipNotes(activeClip.id, next)}
+              />
             )}
 
             {activeClip && (
