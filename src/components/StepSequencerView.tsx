@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { UserKitPanel } from './UserKitPanel';
 import {
   AlertTriangle,
   ChevronDown,
@@ -399,6 +400,7 @@ export const StepSequencerView: React.FC<StepSequencerViewProps> = React.memo(({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <UserKitPanel lang={lang} />
       {isDraggingAudio && (
         <div
           data-testid="sequencer-drop-overlay"

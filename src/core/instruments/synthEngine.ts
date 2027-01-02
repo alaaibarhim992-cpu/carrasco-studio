@@ -13,6 +13,8 @@ import { audioDiagnostics } from '../audioDiagnostics';
 
 import { applyFamilyControls } from './familyControls';
 
+import { userKitBuffer } from '../userKit';
+
 export interface SynthEngineTrackParams {
   cutoff?: number;
   cutoffHz?: number;
@@ -1640,9 +1642,10 @@ export function synthesizeDrumSample(
     return;
   }
 
-  if (sampleType === 'custom' && customBuffer) {
+  const own = userKitBuffer(sampleType);
+  if (own || (sampleType === 'custom' && customBuffer)) {
     const src = trackSrc(ctx.createBufferSource());
-    src.buffer = customBuffer;
+    src.buffer = own ?? customBuffer!;
     src.playbackRate.setValueAtTime(pitchMul, when);
     const g = trackNode(ctx.createGain());
     g.gain.setValueAtTime(vel * 0.85, when);
@@ -2075,8 +2078,10 @@ export function scheduleDrumHit(
 
   const isRealtime = !('startRendering' in ctx);
   if (isRealtime) {
-    const durGuess =
-      drumVoice?.decaySec !== undefined
+    const own = userKitBuffer(sampleType);
+    const durGuess = own
+      ? Math.min(8, own.duration / Math.pow(2, pitchSemitones / 12))
+      : drumVoice?.decaySec !== undefined
         ? Math.max(0.18, drumVoice.decaySec + 0.06)
         : sampleType === 'crash'
         ? 0.9
